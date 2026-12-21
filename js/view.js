@@ -1,0 +1,182 @@
+// Party Lime: draws a room game's view (js/table.js): the title and countdown, your secret (your word, or that you're
+// the imposter), the stage everyone sees, your controls and the players. The big screen gets the same stage, large,
+// with nothing private. What players typed arrives already filtered by the host and goes in with textContent only.
+const REACTIONS = ['👍', '😂', '😮', '😡', '🔥', '👏', 'Wha?!', 'Haha!', 'Nice one!', 'Oh gosh!', 'Doh lie!', 'Good game'];
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const initials = name => String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const hue = name => [...String(name)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+let timerEnd = 0, timerTotal = 0, lastTick = 0;
+
+function render(v) {
+  const prev = app.view, fresh = !prev || prev.gid !== v.gid;
+  app.view = v;
+  if (fresh) { app.fxSeen = Math.max(0, ...v.fx.map(e => e.id)); app.ctrlKey = null; }
+  $('ptitle').textContent = v.title ?? '';
+  $('roomTag').hidden = !app.code;
+  $('roomTag').textContent = app.code ?? '';
+  $('reactBtn').hidden = v.me < 0;
+  $('joinUrl').textContent = `${location.host}${location.pathname.replace(/index\.html$/, '')}`;
+  $('joinCode').textContent = app.code ?? '';
+  // The countdown: kept from when it started, so it doesn't jump with every update.
+  if (!v.timer) { timerEnd = 0; $('timer').hidden = true; }
+  else if (fresh || v.step !== prev?.step || !timerEnd) { timerEnd = Date.now() + v.timer.left; timerTotal = v.timer.total; $('timer').hidden = false; }
+  drawSecret(v);
+  drawStage(v);
+  drawCtrl(v);
+  drawPlayers(v);
+  $('status').textContent = v.status ?? '';
+  playFx(v);
+  if (v.mine && !prev?.mine && !fresh) sfx.turn();
+  if (v.over && app.overShown !== v.gid) { app.overShown = v.gid; setTimeout(() => showOver(v), 900 * testSpeed); }
+}
+(function tickTimer() {
+  if (timerEnd) {
+    const left = Math.max(0, timerEnd - Date.now()), frac = timerTotal ? left / timerTotal : 0;
+    $('timer').firstChild.style.transform = `scaleX(${frac})`;
+    $('timer').classList.toggle('low', left < 5000);
+    const s = Math.ceil(left / 1000);
+    if (left > 0 && left < 5000 && s !== lastTick && app.view?.mine) { lastTick = s; sfx.tick(); }
+  }
+  requestAnimationFrame(tickTimer);
+})();
+
+function drawSecret(v) {
+  const el = $('secret');
+  el.hidden = !v.secret;
+  if (!v.secret) return;
+  el.className = `secret${v.secret.bad ? ' bad' : ''}`;
+  el.replaceChildren(text('small', '', v.secret.label), text('b', '', v.secret.text), ...(v.secret.sub ? [text('span', '', v.secret.sub)] : []));
+}
+const who = (v, seat) => (seat == null || !v.players[seat] ? '' : seat === v.me ? 'You' : v.players[seat].name);
+function drawStage(v) {
+  const box = $('stage');
+  box.replaceChildren();
+  for (const b of v.stage ?? []) {
+    if (b.k === 'prompt') { const d = text('div', 'prompt'); d.append(text('h2', '', b.text)); if (b.sub) d.append(text('p', '', b.sub)); box.append(d); }
+    else if (b.k === 'big') { const d = text('div', 'bigword'); d.append(text('b', '', b.text)); if (b.sub) d.append(text('p', '', b.sub)); box.append(d); }
+    else if (b.k === 'list') {
+      const d = text('div', 'plist'), ul = document.createElement('ul');
+      if (b.title) d.append(text('h3', '', b.title));
+      for (const it of b.items) {
+        const li = text('li', [it.hl && 'hl', it.win && 'win'].filter(Boolean).join(' '));
+        if (it.seat != null) li.append(text('span', 'who', who(v, it.seat)));
+        li.append(text('span', 'what', it.text));
+        if (it.votes?.length) li.append(text('span', 'tag', `${it.votes.length} vote${it.votes.length > 1 ? 's' : ''}`));
+        if (it.gain) li.append(text('span', 'tag', `+${it.gain}`));
+        if (it.tag) li.append(text('span', 'tag', it.tag));
+        ul.append(li);
+      }
+      d.append(ul);
+      box.append(d);
+    } else if (b.k === 'versus') {
+      const d = text('div', 'versus');
+      for (const it of b.items) {
+        const a = text('div', `answer${it.win ? ' win' : ''}`);
+        a.append(text('span', '', it.text));
+        if (it.seat != null) a.append(text('span', 'by', who(v, it.seat)));
+        if (it.votes) a.append(text('span', 'votes', it.votes.length ? `Votes: ${it.votes.join(', ')}` : 'No votes'));
+        if (it.gain) a.append(text('span', 'gain', `+${it.gain}`));
+        d.append(a);
+      }
+      box.append(d);
+    } else if (b.k === 'scores') {
+      const d = text('div', 'scores'), ol = document.createElement('ol');
+      if (b.title) d.append(text('h3', '', b.title));
+      for (const it of b.items) { const li = document.createElement('li'); li.append(text('span', 'n', who(v, it.seat)), text('span', 's', String(it.score))); ol.append(li); }
+      d.append(ol);
+      box.append(d);
+    }
+  }
+}
+// Your controls. Rebuilt only when they change, so an answer you're typing isn't wiped by someone else's move.
+function drawCtrl(v) {
+  const c = v.ctrl, key = JSON.stringify([v.gid, v.step, c]), box = $('ctrl');
+  if (key === app.ctrlKey) return;
+  app.ctrlKey = key;
+  box.replaceChildren();
+  if (!c) return;
+  if (c.label) box.append(text('p', 'label', c.label));
+  if (c.kind === 'wait') { box.append(text('p', 'wait', c.text)); return; }
+  if (c.kind === 'write') {
+    const form = document.createElement('form'), input = document.createElement('input'), go = text('button', 'primary', c.button ?? 'Send');
+    form.className = 'write';
+    Object.assign(input, { type: 'text', maxLength: c.max ?? 80, placeholder: c.placeholder ?? '', autocomplete: 'off', enterKeyHint: 'send' });
+    input.setAttribute('aria-label', c.placeholder || c.label || 'Your answer');
+    form.append(input, go);
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const t = input.value.trim();
+      if (!t && !c.optional) { input.focus(); sfx.no(); return; }
+      input.disabled = go.disabled = true;
+      sfx.send();
+      send({ t: c.t, k: c.k, text: t });
+    });
+    box.append(form);
+    if (c.alt) { const alt = text('button', '', c.alt.label); alt.addEventListener('click', () => { alt.disabled = true; send(c.alt.move); }); box.append(alt); }
+    if (v.me >= 0 && matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true }); // (on phones, a tap opens the keyboard)
+    return;
+  }
+  if (c.kind === 'choose') {
+    const opts = text('div', `opts${c.options.length <= 4 && c.options.every(o => o.label.length <= 14) ? ' two' : ''}`);
+    for (const o of c.options) {
+      const b = text('button', '', o.label);
+      b.addEventListener('click', () => { for (const x of opts.children) x.disabled = true; b.classList.add('picked'); sfx.send(); send({ t: c.t, [c.field]: o.value }); });
+      opts.append(b);
+    }
+    box.append(opts);
+    return;
+  }
+  if (c.kind === 'buttons') for (const bt of c.buttons) { const b = text('button', bt.primary ? 'primary' : '', bt.label); b.addEventListener('click', () => { b.disabled = true; send(bt.move); }); box.append(b); }
+}
+function drawPlayers(v) {
+  $('players').replaceChildren(...v.players.map((p, k) => {
+    const chip = text('div', `pchip${p.waiting ? ' waiting' : ''}${k === v.me ? ' you' : ''}${p.away ? ' away' : ''}`), av = text('span', 'av', initials(p.name));
+    chip.dataset.seat = k;
+    av.style.setProperty('--h', hue(p.name));
+    chip.append(av, text('span', 'nm', k === v.me ? 'You' : p.name), text('span', 'sc', String(p.score ?? '')));
+    if (p.tag) chip.append(text('span', 'tg', p.tag));
+    return chip;
+  }));
+}
+
+// ---------- Call-outs, reactions, confetti ----------
+function playFx(v) {
+  const news = v.fx.filter(e => e.id > (app.fxSeen ?? 0));
+  if (!news.length) return;
+  app.fxSeen = Math.max(...news.map(e => e.id));
+  news.forEach((e, k) => setTimeout(() => { if (app.view?.gid === v.gid) (e.k === 'react' ? bubble(e) : callout(e)); }, 450 * k * Math.min(1, testSpeed * 4)));
+}
+function callout(e) {
+  const el = text('div', `callout${e.big ? '' : ' small'}`, e.text);
+  document.body.append(el);
+  el.animate([{ transform: 'translate(-50%, -50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%, -70%) scale(1)', opacity: 0 }], { duration: (e.big ? 1700 : 1200) * Math.min(1, testSpeed * 4), easing: 'ease-out' }).onfinish = () => el.remove();
+  if (e.big) sfx.big(); else sfx.pop();
+}
+function bubble(e) {
+  const r = document.querySelector(`#players [data-seat="${e.seat}"]`)?.getBoundingClientRect(), say = REACTIONS[e.r];
+  if (!r || !say) return;
+  const el = text('div', `bubble${say.length <= 2 ? ' emoji' : ''}`, say);
+  Object.assign(el.style, { left: `${Math.max(60, Math.min(innerWidth - 60, r.left + r.width / 2))}px`, top: `${r.top - 4}px` });
+  document.body.append(el);
+  el.animate([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0', offset: 0.12 }, { opacity: 1, offset: 0.85 }, { opacity: 0, translate: '0 -10px' }], { duration: 2600, easing: 'ease-out' }).onfinish = () => el.remove();
+  sfx.pop();
+}
+function confetti() {
+  if (calm()) return;
+  const colors = ['#b8ec4a', '#ffd84a', '#ff5ab4', '#4ac0ff', '#ffffff', '#ff9a3a'];
+  for (let k = 0; k < 70; k++) {
+    const c = text('div', 'confetti');
+    Object.assign(c.style, { left: `${Math.random() * 100}vw`, background: colors[k % colors.length] });
+    document.body.append(c);
+    c.animate([{ transform: 'translate(0, 0) rotate(0deg)' }, { transform: `translate(${(Math.random() - 0.5) * 160}px, ${innerHeight + 40}px) rotate(${360 + Math.random() * 720}deg)` }], { duration: 1800 + Math.random() * 1400, delay: Math.random() * 500, fill: 'backwards' }).onfinish = () => c.remove();
+  }
+}
+$('reacts').replaceChildren(...REACTIONS.map((r, i) => { const b = text('button', r.length > 2 ? 'ph' : '', r); b.dataset.react = i; return b; }));
+$('reactBtn').addEventListener('click', e => { e.stopPropagation(); $('reacts').hidden = !$('reacts').hidden; });
+$('reacts').addEventListener('click', e => {
+  const b = e.target.closest('[data-react]');
+  if (!b) return;
+  $('reacts').hidden = true;
+  if (app.mode === 'guest') app.room.move({ t: 'react', r: +b.dataset.react }); else app.T?.react(mySeat(), +b.dataset.react);
+});
+$('party').addEventListener('click', e => { if (!e.target.closest('#reacts, #reactBtn')) $('reacts').hidden = true; });

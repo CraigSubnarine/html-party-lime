@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d0f3a">
+<title>Party Lime</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1d0f3a; --bg2: #2c1660; --panel: #2a1652; --panel2: #3b2270; --line: #7a56c8; --text: #fbf7ff; --muted: #cbbcef;
+    --lime: #b8ec4a; --gold: #ffd84a; --pink: #ff5ab4; --red: #ff5a5a; --teal: #3ad0c0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; color: var(--text); overflow: hidden;
+    background: radial-gradient(circle at 20% 10%, #4a2a90, transparent 50%), radial-gradient(circle at 85% 90%, #6a1a6a, transparent 50%), var(--bg);
+    font: 600 15px/1.35 Nunito, system-ui, -apple-system, "Segoe UI", sans-serif;
+    touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  h1, h2, h3 { font-family: "Lilita One", Nunito, sans-serif; font-weight: 400; margin: 0 0 6px; line-height: 1.05; letter-spacing: .02em; color: var(--lime); }
+  h1 { font-size: 3.2rem; text-shadow: 0 4px 0 #140828, 0 0 26px rgb(184 236 74 / .35); }
+  h1 small { display: block; font-size: 1.2rem; color: var(--pink); letter-spacing: .3em; text-shadow: none; }
+  h2 { font-size: 1.8rem; }
+  p { margin: 4px 0 8px; }
+  button { font: inherit; font-weight: 800; font-size: 1.02rem; color: var(--text); background: var(--panel2); border: 2px solid var(--line);
+    border-radius: 14px; min-height: 48px; padding: 0 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button.primary { background: linear-gradient(#d8ff7a, #8cc824); color: #183008; border-color: #e8ffb0; }
+  button:disabled { opacity: .4; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  input[type=text] { font: inherit; font-size: 18px; color: var(--text); background: #120826; border: 2px solid var(--line); border-radius: 12px; min-height: 48px; padding: 0 12px; width: 100%;
+    user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+  [hidden] { display: none !important; }
+
+  /* ---------- Menus ---------- */
+  #ui { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 12px; }
+  #ui.over-game { background: rgb(14 6 30 / .82); }
+  .screen { position: relative; width: min(100%, 460px); max-height: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: 10px; padding: 22px 18px; border-radius: 22px; background: var(--panel); border: 2px solid var(--line); box-shadow: 0 10px 40px #0008; text-align: center; }
+  .screen > button, .screen > .pair > button { width: 100%; }
+  .pair { display: flex; gap: 8px; } .pair > * { flex: 1; }
+  .screen a { color: var(--muted); font-weight: 800; padding: 12px; }
+  .screen > .gear { position: absolute; top: 10px; right: 10px; width: 48px; padding: 0; display: grid; place-items: center; background: none; border-color: transparent; color: var(--muted); }
+  .screen > .gear.flag { right: auto; left: 10px; }
+  .gear svg { width: 26px; height: 26px; }
+  #main h1 { margin-top: 18px; }
+  .hint { color: var(--muted); font-size: .9rem; }
+  .err { color: #ffb0a0; font-weight: 800; min-height: 1.3em; margin: 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 0 4px; font-weight: 800; text-align: left; }
+  .row input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--lime); flex: none; }
+  .games { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .games button { min-height: 96px; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+  .games button b { font: 1.15rem "Lilita One", sans-serif; font-weight: 400; color: var(--lime); letter-spacing: .02em; }
+  .games button small { font-size: .78rem; color: var(--muted); font-weight: 600; line-height: 1.2; }
+  .games button.soon { opacity: .5; border-style: dashed; }
+  .seg { display: flex; gap: 6px; } .seg button { flex: 1; min-height: 44px; padding: 0 6px; font-size: .9rem; }
+  .seg button.on { background: var(--lime); color: #183008; border-color: #e8ffb0; }
+  .lengthNote { margin: -4px 0 0; }
+  .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cats button { min-height: 52px; font-size: .92rem; padding: 0 6px; }
+  .cats button.on { background: var(--pink); border-color: #ffc0e4; }
+  .cats button small { display: block; font-size: .68rem; color: var(--gold); }
+  #code { font: 3rem/1 "Lilita One", sans-serif; letter-spacing: .25em; color: var(--gold); margin: 0 0 4px; padding-left: .25em; user-select: all; -webkit-user-select: all; }
+  #codeInput { text-align: center; font: 2.4rem/1 "Lilita One", sans-serif; letter-spacing: .3em; text-transform: uppercase; min-height: 64px; }
+  .seatlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+  .seatlist li { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 14px; border-radius: 12px; background: var(--panel2); }
+  .seatlist li .n { flex: 1; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seatlist li .k { font-size: .8rem; color: var(--muted); }
+  .seatlist li button { min-height: 40px; width: 40px; padding: 0; }
+  .results { width: 100%; border-collapse: collapse; }
+  .results td, .results th { padding: 6px 8px; text-align: right; } .results td:first-child, .results th:first-child { text-align: left; }
+  .results th { font-size: .8rem; color: var(--muted); }
+  .results tr.me td { color: var(--gold); font-weight: 800; }
+  .results tr + tr td { border-top: 1px solid #ffffff1a; }
+  ol.howto { text-align: left; margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+  ol.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  ol.board li { display: flex; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--panel2); }
+  ol.board li.me { background: #4a6a1a; } ol.board .n { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } ol.board .r { width: 2ch; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; } .tabs button { flex: 1 1 40%; min-height: 40px; font-size: .88rem; padding: 0 6px; }
+  .tabs button.on { background: var(--lime); color: #183008; }
+  .big { font-size: 1.15rem; font-weight: 800; }
+
+  /* ---------- A party game in a room ---------- */
+  #party { position: fixed; inset: 0; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; padding: 0 10px max(8px, env(safe-area-inset-bottom)); }
+  #bar { flex: none; position: relative; z-index: 6; display: flex; align-items: center; gap: 8px; padding-top: max(6px, env(safe-area-inset-top)); }
+  #bar button { min-height: 44px; width: 44px; padding: 0; display: grid; place-items: center; }
+  #bar button svg { width: 22px; height: 22px; }
+  #ptitle { flex: 1; font: 1.05rem "Lilita One", sans-serif; letter-spacing: .03em; color: var(--muted); }
+  #roomTag { font: 1rem "Lilita One", sans-serif; letter-spacing: .12em; color: var(--gold); padding: 4px 8px; border-radius: 8px; background: #120826; }
+  #reacts { position: absolute; right: 0; top: calc(100% + 4px); z-index: 8; width: min(310px, calc(100vw - 20px)); display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;
+    padding: 8px; border-radius: 16px; background: var(--panel); border: 2px solid var(--line); box-shadow: 0 8px 24px #000a; }
+  #reacts button { min-height: 44px; padding: 0; font-size: 1.35rem; }
+  #reacts button.ph { grid-column: span 3; font-size: .88rem; }
+  #timer { flex: none; height: 8px; margin: 8px 0 2px; border-radius: 4px; background: #ffffff1a; overflow: hidden; }
+  #timer i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--pink), var(--gold)); transform-origin: left; }
+  #timer.low i { background: var(--red); }
+  #body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 6px 0 10px; }
+  .secret { flex: none; padding: 10px 14px; border-radius: 18px; background: linear-gradient(135deg, #3a1f7a, #5a2a8a); border: 2px solid var(--lime); text-align: center; box-shadow: 0 6px 18px #0007; }
+  .secret.bad { border-color: var(--red); background: linear-gradient(135deg, #5a1030, #7a1a3a); }
+  .secret small { display: block; color: var(--muted); font-weight: 800; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
+  .secret b { display: block; font: clamp(1.6rem, 8vw, 2.6rem)/1.1 "Lilita One", sans-serif; color: var(--lime); letter-spacing: .02em; }
+  .secret.bad b { color: #ff8a9a; }
+  .secret span { display: block; color: var(--muted); font-size: .85rem; }
+  .prompt { text-align: center; }
+  .prompt h2 { font-size: clamp(1.4rem, 6vw, 2.1rem); color: var(--text); }
+  .prompt p { color: var(--gold); font-weight: 800; margin: 2px 0 0; }
+  .bigword { text-align: center; padding: 6px 0; }
+  .bigword b { display: block; font: clamp(2.2rem, 11vw, 4rem)/1.05 "Lilita One", sans-serif; color: var(--lime); text-shadow: 0 4px 0 #140828; }
+  .bigword p { color: var(--muted); font-weight: 800; margin: 4px 0 0; }
+  .plist { background: rgb(0 0 0 / .22); border-radius: 16px; padding: 8px 10px; }
+  .plist h3 { font-size: .9rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 4px; }
+  .plist ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .plist li { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 10px; }
+  .plist li.hl { background: rgb(255 216 74 / .14); outline: 2px solid var(--gold); }
+  .plist li.win { background: rgb(184 236 74 / .18); outline: 2px solid var(--lime); }
+  .plist .who { flex: none; width: 30%; font-weight: 800; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plist .what { flex: 1; font-weight: 800; font-size: 1.05rem; overflow-wrap: anywhere; }
+  .plist .tag { flex: none; font-size: .75rem; font-weight: 800; padding: 1px 7px; border-radius: 8px; background: #ffffff22; color: var(--gold); }
+  .versus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .answer { position: relative; padding: 14px 12px; min-height: 96px; border-radius: 16px; background: #fffdf4; color: #24123e; font-weight: 800; font-size: 1.1rem; text-align: center;
+    display: flex; flex-direction: column; justify-content: center; gap: 6px; box-shadow: 0 6px 16px #0008; overflow-wrap: anywhere; }
+  .answer.win { box-shadow: 0 0 0 4px var(--lime), 0 0 24px var(--lime); }
+  .answer .by { font-size: .85rem; color: #7a3aa8; }
+  .answer .votes { font-size: .75rem; color: #5a4a7a; font-weight: 600; }
+  .answer .gain { position: absolute; bottom: 8px; right: 8px; padding: 2px 8px; border-radius: 10px; background: var(--gold); color: #3a2200; font: .9rem "Lilita One", sans-serif; }
+  .scores ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .scores li { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--panel2); font-weight: 800; font-size: 1.1rem; }
+  .scores li .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scores li .s { font-family: "Lilita One", sans-serif; color: var(--gold); }
+  .scores li:first-child { background: linear-gradient(90deg, #5a4a10, var(--panel2)); }
+  #ctrl { flex: none; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+  #ctrl .label { font-weight: 800; text-align: center; color: var(--text); font-size: 1.05rem; }
+  #ctrl .wait { text-align: center; color: var(--muted); font-weight: 800; padding: 10px 0; }
+  #ctrl .wait::after { content: ""; animation: dots 1.4s steps(4) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  #ctrl .opts { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  #ctrl .opts.two { grid-template-columns: 1fr 1fr; }
+  #ctrl .opts button { min-height: 56px; font-size: 1.05rem; overflow-wrap: anywhere; padding: 6px 12px; }
+  #ctrl .opts button.picked { background: var(--lime); color: #183008; }
+  #ctrl .write { display: flex; gap: 8px; }
+  #ctrl .write input { flex: 1; }
+  #ctrl .write button { flex: none; }
+  #players { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-top: 8px; }
+  .pchip { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 20px; background: var(--panel2); font-size: .82rem; font-weight: 800; max-width: 48%; }
+  .pchip .av { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: .72rem "Lilita One", sans-serif; color: #fff; background: hsl(var(--h) 55% 45%); }
+  .pchip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pchip .sc { color: var(--gold); }
+  .pchip .tg { color: var(--lime); font-size: .72rem; }
+  .pchip.waiting .av { box-shadow: 0 0 0 2px var(--gold); animation: wait 1.2s ease-in-out infinite; }
+  @keyframes wait { 50% { box-shadow: 0 0 0 4px rgb(255 216 74 / .4); } }
+  .pchip.you { outline: 2px solid var(--lime); }
+  .pchip.away { opacity: .5; }
+  #status { flex: none; text-align: center; font-weight: 800; color: var(--gold); min-height: 0; margin: 0; }
+  /* The big screen: the host's laptop or TV shows the game for the whole room, nothing private, everything large. */
+  #party.bigscreen { max-width: none; padding: 1vh 3vw; }
+  #party.bigscreen #ptitle { font-size: 1.6rem; }
+  #party.bigscreen #roomTag { font-size: 2rem; }
+  #party.bigscreen .prompt h2 { font-size: clamp(2rem, 5vw, 4rem); }
+  #party.bigscreen .bigword b { font-size: clamp(3rem, 9vw, 7rem); }
+  #party.bigscreen .plist .what, #party.bigscreen .answer { font-size: clamp(1.1rem, 2.4vw, 2rem); }
+  #party.bigscreen .pchip { font-size: 1.1rem; }
+  #party.bigscreen .pchip .av { width: 40px; height: 40px; font-size: 1rem; }
+  #joinHint { display: none; text-align: center; color: var(--muted); font-weight: 800; }
+  #party.bigscreen #joinHint { display: block; font-size: 1.2rem; }
+  #joinHint b { color: var(--gold); letter-spacing: .1em; }
+
+  /* ---------- On Yuh Head: the phone on your forehead ---------- */
+  #heads { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: #2c1660; color: #fff; text-align: center; overflow: hidden; transition: background .15s; }
+  #heads.right { background: #2a8a3a; } #heads.pass { background: #c86a10; } #heads.done { background: #3a1f7a; }
+  #hWord { padding: 0 6vw; font: clamp(2.4rem, min(14vw, 16vh), 7rem)/1.05 "Lilita One", sans-serif; letter-spacing: .02em; text-shadow: 0 6px 0 #0006; overflow-wrap: anywhere; }
+  #hTop { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; font: 1.5rem "Lilita One", sans-serif; }
+  #hTop button { min-height: 44px; width: 44px; padding: 0; background: #ffffff22; border-color: #ffffff44; }
+  #hHint { position: absolute; bottom: max(10px, env(safe-area-inset-bottom)); left: 0; right: 0; font-weight: 800; color: #ffffffcc; font-size: .9rem; padding: 0 10px; }
+  #hPass, #hRight { position: absolute; top: 0; bottom: 0; width: 50%; border: 0; border-radius: 0; background: transparent; min-height: 0; padding: 0; }
+  #hPass { left: 0; } #hRight { right: 0; }
+  #hCount { font: clamp(5rem, 30vw, 12rem)/1 "Lilita One", sans-serif; }
+
+  /* ---------- Effects ---------- */
+  #fx { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+  .callout { position: fixed; z-index: 15; left: 50%; top: 42%; transform: translate(-50%, -50%); white-space: nowrap; pointer-events: none;
+    font: clamp(2.2rem, 11vw, 4rem) "Lilita One", sans-serif; color: var(--gold); text-shadow: 0 4px 0 #5a2a10, 0 0 24px rgb(255 170 40 / .75); }
+  .callout.small { font-size: 1.4rem; color: var(--text); text-shadow: 0 2px 0 #000; }
+  .bubble { position: fixed; z-index: 15; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: 14px; background: #fff; color: #24123e; font-weight: 800; font-size: .92rem;
+    white-space: nowrap; box-shadow: 0 4px 12px #0008; pointer-events: none; }
+  .bubble.emoji { font-size: 1.8rem; padding: 2px 8px; }
+  .confetti { position: fixed; z-index: 30; top: -20px; width: 9px; height: 14px; border-radius: 2px; pointer-events: none; }
+  #banner { position: fixed; left: 50%; top: 40%; z-index: 25; transform: translate(-50%, -50%); padding: 14px 18px; border-radius: 16px; background: var(--panel); border: 2px solid var(--gold);
+    text-align: center; font-weight: 800; box-shadow: 0 10px 30px #000a; width: min(90vw, 340px); }
+  #banner button { margin-top: 10px; width: 100%; }
+  @media (max-height: 520px) { h1 { font-size: 2.4rem; } }
+</style>
+</head>
+<body>
+
+<div id="party" hidden>
+  <div id="bar">
+    <button id="pauseBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="5" width="16" height="2.6" rx="1.3"/><rect x="4" y="10.7" width="16" height="2.6" rx="1.3"/><rect x="4" y="16.4" width="16" height="2.6" rx="1.3"/></svg></button>
+    <div id="ptitle"></div>
+    <span id="roomTag" hidden></span>
+    <button id="reactBtn" aria-label="Send a reaction" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></svg></button>
+    <div id="reacts" hidden></div>
+  </div>
+  <div id="timer" hidden><i></i></div>
+  <p id="joinHint">Join on your phone: <span id="joinUrl"></span> · code <b id="joinCode"></b></p>
+  <div id="body">
+    <div id="secret" class="secret" hidden></div>
+    <div id="stage"></div>
+  </div>
+  <div id="ctrl"></div>
+  <p id="status"></p>
+  <div id="players"></div>
+</div>
+
+<div id="heads" hidden>
+  <div id="hTop"><button id="hStop" aria-label="Stop"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button><span id="hTime"></span><span id="hScore"></span></div>
+  <div id="hCount" hidden></div>
+  <div id="hWord"></div>
+  <button id="hPass" aria-label="Pass"></button><button id="hRight" aria-label="Got it"></button>
+  <p id="hHint"></p>
+</div>
+<div id="banner" hidden><p id="bannerText"></p><button id="bannerBtn">Leave</button></div>
+<div id="fx"></div>
+
+<div id="ui">
+  <section class="screen" id="main">
+    <h1>PARTY LIME<small>LET'S PLAY</small></h1>
+    <p class="big" id="mainWins"></p>
+    <button class="primary" data-action="play">Play</button>
+    <button data-action="join">Join a room</button>
+    <button data-action="board">Leaderboard</button>
+    <a href="../">Back to Arcade</a>
+    <button class="gear" data-action="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+    <button class="gear flag" data-arcade-suggest aria-label="Send a suggestion"></button><!-- the form is in arcade.js -->
+  </section>
+
+  <section class="screen" id="games" hidden>
+    <h2>PICK A GAME</h2>
+    <div class="games" id="gameList"></div>
+    <button data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="setup" hidden>
+    <h2 id="setupName"></h2>
+    <p class="hint" id="setupBlurb"></p>
+    <div class="cats" id="catList" hidden></div>
+    <div class="seg" id="lengthRow"><button data-length="short">Short game</button><button data-length="standard">Full game</button></div>
+    <p class="hint lengthNote" id="lengthNote"></p>
+    <div id="optRows"></div>
+    <button class="primary" data-action="host" id="hostBtn">Host a room</button>
+    <button data-action="hostScreen" id="hostScreenBtn">Host on a big screen</button>
+    <p class="hint" id="hostNote">Everyone plays on their own phone. <b>Big screen:</b> this device (a laptop or TV) shows the game for the room and doesn't play.</p>
+    <button class="primary" data-action="heads" id="headsBtn" hidden>Start</button>
+    <div class="pair"><button data-action="rules">How to play</button><button data-action="back">Back</button></div>
+  </section>
+
+  <section class="screen" id="join" hidden>
+    <h2>JOIN A ROOM</h2>
+    <p class="hint">Type the 4-letter code from the host's screen.</p>
+    <input type="text" id="codeInput" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+    <p class="err" id="joinErr"></p>
+    <button class="primary" data-action="joinGo">Join</button>
+    <button data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="lobby" hidden>
+    <h2 id="lobbyName"></h2>
+    <p class="hint">Room code</p>
+    <p id="code"></p>
+    <button data-action="share" id="shareBtn">Share the room</button>
+    <p class="hint" id="lobbyNote"></p>
+    <ul class="seatlist" id="seatList"></ul>
+    <button data-action="addBot" id="addBotBtn" hidden>+ Stand-in player</button>
+    <button class="primary" data-action="deal" id="dealBtn">Start</button>
+    <p class="hint" id="lobbyWait" hidden>Waiting for the host to start...</p>
+    <button data-action="leave" id="lobbyLeave">Leave room</button>
+  </section>
+
+  <section class="screen" id="pause" hidden>
+    <h2>MENU</h2>
+    <p class="hint" id="pauseNote">The game keeps going while this menu is open.</p>
+    <button class="primary" data-action="resume">Back to the game</button>
+    <button data-action="rules">How to play</button>
+    <button data-action="settings">Settings</button>
+    <button data-action="quit" id="quitBtn">Leave the game</button>
+  </section>
+
+  <section class="screen" id="over" hidden>
+    <h2 id="overTitle"></h2>
+    <table class="results" id="overTable"></table>
+    <p class="hint" id="overNote"></p>
+    <p class="big" id="overWins"></p>
+    <p class="hint" id="overRank"></p>
+    <button class="signin" data-action="signin" hidden>Sign in to post your wins</button>
+    <button class="primary" data-action="again" id="againBtn">Play again</button>
+    <button data-action="otherCat" id="otherCatBtn" hidden>Another category</button>
+    <p class="hint" id="overWait" hidden>Waiting for the host...</p>
+    <button data-action="menu" id="overMenu">Main menu</button>
+  </section>
+
+  <section class="screen" id="settings" hidden>
+    <h2>SETTINGS</h2>
+    <label class="row"><span>Sound</span><input type="checkbox" id="sound"></label>
+    <label class="row"><span>Flip tilt directions (On Yuh Head)</span><input type="checkbox" id="flipTilt"></label>
+    <label class="row" id="nameRow"><span>Your name</span></label>
+    <input type="text" id="nameInput" maxlength="16" autocomplete="nickname" aria-label="Your name in rooms">
+    <p class="hint" id="nameNote">Shown to the others in a room.</p>
+    <button class="signin" data-action="signin" hidden>Sign in with Google</button>
+    <p class="hint signin" hidden>Sign in to put your wins on the leaderboard.</p>
+    <p class="acct" hidden>Playing as <b class="acctName"></b></p>
+    <div class="pair acct" hidden><button data-action="rename">Change name</button><button data-action="signout">Sign out</button></div>
+    <p class="hint acctMsg" hidden></p>
+    <button class="primary" data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="rules" hidden>
+    <h2 id="rulesName"></h2>
+    <ol class="howto" id="rulesList"></ol>
+    <button class="primary" data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="board" hidden>
+    <h2>LEADERBOARD</h2>
+    <div class="tabs" id="boardTabs"></div>
+    <p class="hint" id="boardWhat"></p>
+    <ol class="board" id="boardList"></ol>
+    <p class="hint" id="boardYou"></p>
+    <button class="primary" data-action="back">Back</button>
+  </section>
+
+  <section class="screen" id="nameScreen" hidden>
+    <h2>YOUR NAME</h2>
+    <p class="hint">Shown on the leaderboard and in rooms.</p>
+    <input type="text" id="acctNameInput" maxlength="20" autocomplete="nickname" aria-label="Leaderboard name">
+    <p class="err" id="acctNameErr"></p>
+    <button class="primary" data-action="saveName">Save</button>
+    <button data-action="back">Back</button>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="js/arcade.js"></script>
+<script src="js/core.js"></script>
+<script src="js/table.js"></script>
+<script src="js/content.js"></script>
+<script src="js/imposter.js"></script>
+<script src="js/whoami.js"></script>
+<script src="js/picong.js"></script>
+<script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/view.js"></script>
+<script src="js/headsup.js"></script>
+</body>
+</html>

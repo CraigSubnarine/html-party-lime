@@ -1,0 +1,92 @@
+// Party Lime: runs one game in one room. Each game's rules are pure (js/imposter.js, ...):
+//   start(names, opts), waiting(s) (who still has to act), apply(s, seat, move) (false if not allowed),
+//   advance(s) (a countdown ran out, or a pause ended), view(s, seat) and bot(s, seat) (a stand-in player for tests).
+// view(s, -1) is the big screen: only what the whole room may see. s.auto (ms) asks for advance(s) after that long;
+// s.tick changes when a new countdown starts, so a move in the meantime doesn't restart it. s.over ends the game.
+//
+// A view is { title, players: [{ score, tag, done }], stage: [blocks everyone sees], ctrl: your controls,
+// secret: { label, text } only you see, status }. The screen (js/view.js) knows nothing about the games.
+const GAMES = {};
+// A moment worth a call-out (the imposter caught, a PICONG!). Also carries reactions sent in rooms.
+function fx(s, k, text, seat = null, big = false, extra = {}) {
+  (s.fx ??= []).push({ id: (s.fxId = (s.fxId ?? 0) + 1), k, text, seat, big, ...extra });
+  if (s.fx.length > 12) s.fx.shift();
+}
+// Starts a countdown of ms (the screen shows it as a bar); advance(s) runs when it ends.
+function countdown(s, ms) { s.auto = ms; s.tick = (s.tick ?? 0) + 1; }
+const REACT_GAP = 1500;
+
+function createTable(gameId, seats, opts = {}, onChange = () => {}) {
+  const G = GAMES[gameId];
+  let timer = null, due = 0, tick = null;
+  const T = {
+    G, seats, // [{ name, kind: 'me' | 'guest' | 'bot', id, away }]
+    state: G.start(seats.map(s => s.name), opts),
+    paused: false,
+    speed: opts.speed ?? 1, // multiplies every wait (tests: almost 0)
+    isBot: i => seats[i].kind === 'bot',
+    act(i, move) {
+      if (T.state.over || !G.waiting(T.state).includes(i) || !G.apply(T.state, i, move)) return false;
+      changed();
+      return true;
+    },
+    view(i) {
+      const s = T.state, v = G.view(s, i), w = G.waiting(s);
+      v.players = (v.players ?? s.names.map(() => ({}))).map((x, k) => ({ ...x, name: seats[k].name, bot: seats[k].kind === 'bot', away: !!seats[k].away, you: k === i, waiting: w.includes(k) }));
+      v.me = i;
+      v.game = G.id;
+      v.over = s.over ?? null;
+      v.mine = w.includes(i);
+      v.fx = (s.fx ?? []).slice(-8);
+      v.timer = s.auto != null && due ? { left: Math.max(0, due - Date.now()), total: s.auto * T.speed } : null;
+      v.step = `${s.round ?? 0}.${s.phase}.${s.tick ?? 0}`; // changes when the game moves on (the screen resets its inputs)
+      return v;
+    },
+    pump,
+    react(i, r) {
+      const now = Date.now();
+      if (!Number.isInteger(r) || r < 0 || r > 40 || now - (T.lastReact[i] ?? 0) < REACT_GAP) return;
+      T.lastReact[i] = now;
+      fx(T.state, 'react', '', i, false, { r });
+      onChange(T);
+    },
+    lastReact: {},
+    stop() { clearTimeout(timer); T.paused = true; },
+    resume() { T.paused = false; pump(); },
+  };
+  function changed() { onChange(T); pump(); }
+  // One timer: a stand-in player's move, or the end of the countdown (kept from when it started).
+  function pump() {
+    clearTimeout(timer);
+    const s = T.state;
+    if (T.paused || s.over) return;
+    if (s.auto != null && s.tick !== tick) { tick = s.tick; due = Date.now() + s.auto * T.speed; }
+    if (s.auto == null) { tick = null; due = 0; }
+    const b = G.waiting(s).find(T.isBot);
+    if (b != null) {
+      timer = setTimeout(() => {
+        if (T.paused || !G.waiting(T.state).includes(b)) return pump();
+        if (G.apply(T.state, b, G.bot(T.state, b))) changed(); else { console.error('bot move refused', G.id, b); pump(); }
+      }, (700 + Math.random() * 900) * T.speed);
+    } else if (s.auto != null) {
+      timer = setTimeout(() => { if (T.state.auto != null && T.state.tick === tick) { G.advance(T.state); changed(); } else pump(); }, Math.max(0, due - Date.now()));
+    }
+  }
+  return T;
+}
+
+// Plays a whole game with stand-in players and no timers (tools/check.js). Countdowns end at once.
+function playOut(T, maxMoves = 20000, onMove = () => {}) {
+  let moves = 0;
+  while (!T.state.over && moves < maxMoves) {
+    const s = T.state, w = T.G.waiting(s);
+    if (w.length) {
+      const move = T.G.bot(s, w[0]);
+      if (!T.G.apply(s, w[0], move)) throw new Error(`${T.G.id}: bot move refused: ${JSON.stringify(move)} in phase ${s.phase}`);
+    } else if (s.auto != null) T.G.advance(s);
+    else throw new Error(`${T.G.id}: stuck in phase ${s.phase}`);
+    moves++;
+    onMove(T);
+  }
+  return moves;
+}
