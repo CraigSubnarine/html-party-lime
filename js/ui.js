@@ -7,9 +7,9 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const LIVE = ['headsup', 'imposter', 'whoami', 'picong'];
-const SOON = [['Mamaguy', 'Bluff the answer'], ['Draw and guess', 'Doodle, fake the title, vote'], ['Trivia race', 'Trini and general trivia']];
-const BOARD_WHAT = { headsup: 'Best On Yuh Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won' };
+const LIVE = ['headsup', 'imposter', 'whoami', 'picong', 'commess'];
+const SOON = [['Mamaguy', 'Bluff the answer'], ['Trivia race', 'Trini and general trivia']];
+const BOARD_WHAT = { headsup: 'Best On Yuh Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won', commess: 'Games won' };
 const testSpeed = window.limeSpeed ?? 1; // (the playtest speeds everything up)
 const testBots = new URLSearchParams(location.search).has('bots'); // (tests: stand-in players in the lobby)
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th');
@@ -169,7 +169,13 @@ const mySeat = () => (app.bigScreen ? -1 : app.seats.findIndex(s => s.kind === '
 function onTableChange() {
   const T = app.T;
   if (!T) return;
-  for (const [k, s] of T.seats.entries()) if (s.kind === 'guest') app.room.view(s.id, { ...T.view(k), gid: T.gid }).catch(() => {});
+  for (const [k, s] of T.seats.entries()) {
+    if (s.kind !== 'guest') continue;
+    const v = { ...T.view(k), gid: T.gid }, key = JSON.stringify({ ...v, timer: !!v.timer });
+    if (T.sent?.[k] === key) continue; // (a drawing is 10-45 KB: don't resend an unchanged view)
+    (T.sent ??= {})[k] = key;
+    app.room.view(s.id, v).catch(() => {});
+  }
   render({ ...T.view(mySeat()), gid: T.gid });
 }
 function showParty() {
@@ -202,7 +208,7 @@ function lobbyData() {
 function guestJoins(id, name) {
   const G = GAMES[app.game], seats = app.seats;
   const k = seats.findIndex(s => s.id === id);
-  if (k >= 0) { seats[k] = { name, kind: 'guest', id }; if (app.T) app.T.state.names[k] = name; seatsChanged(); return null; }
+  if (k >= 0) { seats[k] = { name, kind: 'guest', id }; if (app.T) { app.T.state.names[k] = name; delete app.T.sent?.[k]; } seatsChanged(); return null; }
   if (app.playing) return 'That game has already started. Try again when it ends.';
   if (seats.length >= G.max) return 'That room is full.';
   seats.push({ name, kind: 'guest', id });
@@ -316,8 +322,11 @@ function send(move) {
 function showOver(v) {
   const G = GAMES[v.game];
   if (!inGame() || app.view?.gid !== v.gid) return;
-  const place = v.over.places.indexOf(v.me) + 1, won = place === 1;
-  $('overTitle').textContent = v.me < 0 ? `${v.players[v.over.places[0]].name.toUpperCase()} WINS!` : won ? 'YOU WIN!' : `${ordinal(place).toUpperCase()} PLACE`;
+  // Points are each row's last cell. Everyone tied for first wins; nobody wins if nobody scored.
+  const pts = seat => v.over.rows.find(r => r.seat === seat)?.cells.at(-1) ?? 0, top = pts(v.over.places[0]), tops = v.over.places.filter(i => pts(i) === top);
+  const place = v.me < 0 ? 0 : 1 + v.over.places.filter(i => pts(i) > pts(v.me)).length, won = place === 1 && top > 0;
+  $('overTitle').textContent = !(top > 0) ? 'NOBODY SCORED!' : v.me < 0 ? (tops.length > 1 ? "IT'S A TIE!" : `${v.players[tops[0]].name.toUpperCase()} WINS!`)
+    : won ? (tops.length > 1 ? 'TIED FOR 1ST!' : 'YOU WIN!') : `${ordinal(place).toUpperCase()} PLACE`;
   const t = $('overTable');
   t.replaceChildren();
   const head = document.createElement('tr');

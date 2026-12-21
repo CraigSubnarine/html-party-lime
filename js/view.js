@@ -36,6 +36,7 @@ function render(v) {
     $('timer').classList.toggle('low', left < 5000);
     const s = Math.ceil(left / 1000);
     if (left > 0 && left < 5000 && s !== lastTick && app.view?.mine) { lastTick = s; sfx.tick(); }
+    if (left < 1500 && app.autoSend) { const f = app.autoSend; app.autoSend = null; f(); }
   }
   requestAnimationFrame(tickTimer);
 })();
@@ -79,6 +80,15 @@ function drawStage(v) {
         d.append(a);
       }
       box.append(d);
+    } else if (b.k === 'page') {
+      const d = text('div', `page${b.small ? ' small' : ''}`);
+      if (b.cap) d.append(text('p', 'cap', b.cap));
+      box.append(d);
+      if (!b.d) { d.append(text('b', 'words', b.text)); continue; }
+      const c = document.createElement('canvas');
+      c.className = 'art';
+      d.append(c);
+      fitArt(c, b.d);
     } else if (b.k === 'scores') {
       const d = text('div', 'scores'), ol = document.createElement('ol');
       if (b.title) d.append(text('h3', '', b.title));
@@ -93,10 +103,12 @@ function drawCtrl(v) {
   const c = v.ctrl, key = JSON.stringify([v.gid, v.step, c]), box = $('ctrl');
   if (key === app.ctrlKey) return;
   app.ctrlKey = key;
+  app.autoSend = null;
   box.replaceChildren();
   if (!c) return;
   if (c.label) box.append(text('p', 'label', c.label));
-  if (c.kind === 'wait') { box.append(text('p', 'wait', c.text)); return; }
+  if (c.kind === 'wait') { box.append(text('p', `wait${c.still ? ' still' : ''}`, c.text)); return; }
+  if (c.kind === 'draw') { drawPad(box, c); return; }
   if (c.kind === 'write') {
     const form = document.createElement('form'), input = document.createElement('input'), go = text('button', 'primary', c.button ?? 'Send');
     form.className = 'write';
@@ -112,6 +124,7 @@ function drawCtrl(v) {
       send({ t: c.t, k: c.k, text: t });
     });
     box.append(form);
+    if (c.auto) app.autoSend = () => { if (!input.disabled && (input.value.trim() || c.optional)) form.requestSubmit(); };
     if (c.alt) { const alt = text('button', '', c.alt.label); alt.addEventListener('click', () => { alt.disabled = true; send(c.alt.move); }); box.append(alt); }
     if (v.me >= 0 && matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true }); // (on phones, a tap opens the keyboard)
     return;
@@ -128,6 +141,99 @@ function drawCtrl(v) {
   }
   if (c.kind === 'buttons') for (const bt of c.buttons) { const b = text('button', bt.primary ? 'primary' : '', bt.label); b.addEventListener('click', () => { b.disabled = true; send(bt.move); }); box.append(b); }
 }
+// Drawings (Commess): strokes of [colour, size, x, y, x, y...] on a CM_W square page.
+function paint(ctx, strokes, scale) {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const st of strokes) {
+    ctx.strokeStyle = ctx.fillStyle = CM_COLORS[st[0]];
+    ctx.lineWidth = CM_SIZES[st[1]] * scale;
+    ctx.beginPath();
+    if (st.length === 4) { ctx.arc(st[2] * scale, st[3] * scale, ctx.lineWidth / 2, 0, 2 * Math.PI); ctx.fill(); continue; }
+    ctx.moveTo(st[2] * scale, st[3] * scale);
+    for (let k = 4; k < st.length; k += 2) ctx.lineTo(st[k] * scale, st[k + 1] * scale);
+    ctx.stroke();
+  }
+}
+function fitArt(c, strokes) {
+  c.width = c.height = Math.round((c.clientWidth || 300) * (devicePixelRatio || 1));
+  paint(c.getContext('2d'), strokes, c.width / CM_W);
+}
+// The drawing pad: draw with a finger, pick a colour and brush, undo, clear, Done. Sent by itself when time runs out.
+function drawPad(box, c) {
+  const pad = document.createElement('canvas'), tools = text('div', 'tools'), done = text('button', 'primary', 'Done'), note = text('p', 'padnote', '');
+  const strokes = [], pen = { c: 0, w: 1 };
+  let cur = null, points = 0, sent = false, stash = null;
+  pad.className = 'pad';
+  pad.setAttribute('aria-label', 'Drawing pad');
+  const scale = () => pad.width / CM_W, redraw = () => paint(pad.getContext('2d'), strokes, scale());
+  const fit = () => { pad.width = pad.height = Math.round(pad.clientWidth * (devicePixelRatio || 1)); redraw(); };
+  const at = e => { const r = pad.getBoundingClientRect(); return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * CM_W), Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * CM_W)]; };
+  const full = () => { note.textContent = points >= CM_MAX ? 'This page is full!' : ''; return points >= CM_MAX; };
+  pad.addEventListener('pointerdown', e => {
+    if (sent || cur || full()) return;
+    try { pad.setPointerCapture(e.pointerId); } catch {}
+    cur = [pen.c, pen.w, ...at(e)];
+    strokes.push(cur);
+    points++;
+    stash = null;
+    redraw();
+    done.disabled = false;
+  });
+  pad.addEventListener('pointermove', e => {
+    if (!cur) return;
+    const ctx = pad.getContext('2d'), k = scale();
+    for (const p of e.getCoalescedEvents?.() ?? [e]) {
+      const [x, y] = at(p), lx = cur[cur.length - 2], ly = cur[cur.length - 1];
+      if (Math.hypot(x - lx, y - ly) < 3 || full()) continue;
+      cur.push(x, y);
+      points++;
+      Object.assign(ctx, { strokeStyle: CM_COLORS[cur[0]], lineWidth: CM_SIZES[cur[1]] * k, lineCap: 'round' });
+      ctx.beginPath(); ctx.moveTo(lx * k, ly * k); ctx.lineTo(x * k, y * k); ctx.stroke();
+    }
+  });
+  for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, () => { cur = null; });
+  // The tools: two rows of colours, the brush size (tap to change), undo and clear (undo brings a cleared page back).
+  const swatches = CM_COLORS.map((col, i) => {
+    const b = text('button', `sw${i === pen.c ? ' on' : ''}`);
+    b.style.background = col;
+    b.setAttribute('aria-label', CM_COLOR_NAMES[i]);
+    b.addEventListener('click', () => { pen.c = i; for (const x of swatches) x.classList.toggle('on', x === b); });
+    return b;
+  });
+  const size = text('button', 'size'), dot = text('i', '');
+  const showSize = () => { dot.style.width = dot.style.height = `${[6, 14, 26][pen.w]}px`; size.setAttribute('aria-label', `Brush size ${['small', 'medium', 'big'][pen.w]}`); };
+  size.append(dot);
+  size.addEventListener('click', () => { pen.w = (pen.w + 1) % CM_SIZES.length; showSize(); });
+  showSize();
+  const undo = text('button', '', 'Undo'), clear = text('button', '', 'Clear');
+  const count = () => strokes.reduce((a, st) => a + (st.length - 2) / 2, 0);
+  undo.addEventListener('click', () => {
+    if (sent) return;
+    if (stash) { strokes.push(...stash); stash = null; } else strokes.pop();
+    points = count(); full(); redraw(); done.disabled = !strokes.length;
+  });
+  clear.addEventListener('click', () => {
+    if (sent || !strokes.length) return;
+    stash = strokes.splice(0);
+    points = 0; full(); redraw(); done.disabled = true;
+  });
+  tools.append(...swatches.slice(0, 5), size, undo, ...swatches.slice(5), clear);
+  const submit = () => {
+    if (sent) return;
+    sent = true;
+    done.disabled = true;
+    sfx.send();
+    send({ t: c.t, d: strokes });
+  };
+  done.disabled = true;
+  done.addEventListener('click', submit);
+  if (c.auto) app.autoSend = submit;
+  box.append(pad, tools, note, done);
+  new ResizeObserver(fit).observe(pad); // (also the first fit)
+}
+
 function drawPlayers(v) {
   $('players').replaceChildren(...v.players.map((p, k) => {
     const chip = text('div', `pchip${p.waiting ? ' waiting' : ''}${k === v.me ? ' you' : ''}${p.away ? ' away' : ''}`), av = text('span', 'av', initials(p.name));

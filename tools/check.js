@@ -1,13 +1,14 @@
 // Quick rules check for Party Lime, no browser: loads the game's plain scripts in Node (in page order, so they share
 // globals as in the browser), then has stand-in players play whole games of each room game, checking that secrets
 // stay secret (the imposter never sees the word, nobody sees their own Who Am I word, the big screen sees nobody's,
-// Picong answers stay nameless until the reveal), plus the text filter and answer matching by hand.
+// Picong answers stay nameless until the reveal, Commess pages stay off the big screen until the album), plus the text
+// filter, answer matching, Commess's books and drawings by hand.
 // Run from the game folder: node tools/check.js [games]
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -33,10 +34,11 @@ const secretsLeak = T => {
     if (g === 'imposter' && s.phase !== 'result' && s.phase !== 'done' && (me === s.imp || me === -1) && v.toLowerCase().includes(`"${shown(s.word).toLowerCase()}"`)) return `seat ${me} sees the word in ${s.phase}`;
     if (g === 'whoami') for (let k = 0; k < s.names.length; k++) if (!s.solved[k] && (k === me || me === -1) && v.includes(`"text":"${shown(s.words[k])}"`)) return `seat ${me} sees ${k}'s word`;
     if (g === 'picong' && s.phase === 'vote' && JSON.parse(v).stage.some(b => b.items?.some(it => it.seat != null))) return 'names shown before the reveal';
+    if (g === 'commess' && CM_TIME[s.phase] && JSON.parse(v).stage.filter(b => b.k === 'page').length > (me < 0 ? 0 : 1)) return `seat ${me} sees other pages in ${s.phase}`;
   }
   return null;
 };
-for (const g of ['imposter', 'whoami', 'picong']) for (const n of [3, 5, 8]) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess']) for (const n of [3, 5, 8]) {
   let err = null, leak = null, moves = 0;
   const won = Array(n).fill(0);
   for (let m = 0; m < N && !err; m++) {
@@ -44,16 +46,34 @@ for (const g of ['imposter', 'whoami', 'picong']) for (const n of [3, 5, 8]) {
     try { moves += playOut(T, 20000, T => { leak ??= secretsLeak(T); }); } catch (e) { err = e.message; }
     if (!err && !T.state.over) err = 'never finished';
     if (T.state.over) { won[T.state.over.places[0]]++; if (new Set(T.state.over.places).size !== n) err = `places ${T.state.over.places}`; }
+    if (g === 'commess' && T.state.over) for (const book of T.state.books) {
+      if (new Set(book.map(p => p.by)).size !== T.state.pages) err = `a book with a repeated player: ${book.map(p => p.by)}`;
+      if (book.some((p, k) => !!p.d !== (k % 2 === 1))) err = 'pages not words, drawing, words...';
+    }
   }
   check(`${g} with ${n}: ${N} games finish`, !err, err ?? `${Math.round(moves / N)} moves, wins by seat ${won.join('/')}`);
   check(`${g} with ${n}: secrets stay secret`, !leak, leak ?? '');
 }
 // The countdowns: nobody does anything and every game still ends.
-for (const g of ['imposter', 'whoami', 'picong']) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess']) {
   const T = createTable(g, ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(5), length: 'short' });
   let k = 0;
   while (!T.state.over && k++ < 500) { if (T.state.auto == null) break; T.G.advance(T.state); }
   check(`${g}: ends on its own when nobody plays`, !!T.state.over, `phase ${T.state.phase}`);
+}
+// ---------- Commess by hand ----------
+{
+  const junk = cmStrokes([[0, 1, 10, 20, 30, 40], [99, 0, 1, 1], [1, 7, 1, 1], 'x', [2, 0, '<b>', 1e9, -5, 3.6], [3, 2, 5]]);
+  check('commess: drawings from guests are made safe', JSON.stringify(junk) === '[[0,1,10,20,30,40],[2,0,0,600,0,4]]', JSON.stringify(junk));
+  check('commess: a drawing is capped', cmStrokes([[0, 0, ...Array(2 * CM_MAX + 2).fill(5)]]).length === 0 && cmStrokes(Array.from({ length: 50 }, () => [0, 0, ...Array(200).fill(5)])).reduce((a, st) => a + (st.length - 2) / 2, 0) <= CM_MAX);
+  const T = createTable('commess', ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(9), length: 'short' });
+  const s = T.state;
+  while (s.phase !== 'album') { const w = T.G.waiting(s); if (w.length) T.G.apply(s, w[0], T.G.bot(s, w[0])); else T.G.advance(s); }
+  const by = s.books[0][0].by, fans = [0, 1, 2, 3].filter(i => i !== by);
+  check("commess: everyone but the page's maker can ❤ it, once", !T.act(by, { t: 'like' }) && fans.every(i => T.act(i, { t: 'like' })) && !T.act(fans[0], { t: 'like' }));
+  while (s.phase === 'album') T.G.advance(s);
+  check("commess: a book's ❤s become points at its end", s.phase === 'loved' && s.scores[by] === 300 && s.scores.reduce((a, b) => a + b) === 300, `${s.phase} ${s.scores}`);
+  check("commess: the big screen can't ❤", !T.G.canAct(s, -1));
 }
 console.log(failures ? `${failures} check(s) FAILED` : 'All checks passed');
 process.exit(failures ? 1 : 0);

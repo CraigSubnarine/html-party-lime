@@ -140,6 +140,24 @@
   #ctrl .write { display: flex; gap: 8px; }
   #ctrl .write input { flex: 1; }
   #ctrl .write button { flex: none; }
+  #ctrl .wait.still::after { content: none; animation: none; }
+  /* Commess: pages of words or drawings, and the drawing pad */
+  .page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .page .cap { margin: 0; color: var(--muted); font-weight: 800; text-align: center; }
+  .page .words { max-width: 100%; padding: 14px 18px; border-radius: 14px; background: #fffdf4; color: #24123e; font: clamp(1.3rem, 6vw, 2rem)/1.15 "Lilita One", sans-serif;
+    text-align: center; overflow-wrap: anywhere; box-shadow: 0 6px 16px #0008; }
+  .page .art { width: min(100%, 360px, 50vh); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; box-shadow: 0 6px 16px #0008; }
+  .page.small .words { font-size: 1.1rem; padding: 8px 14px; }
+  .page.small .art { width: min(38%, 150px); }
+  #ctrl .pad { align-self: center; width: min(100%, max(200px, calc(100dvh - 400px))); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; touch-action: none; box-shadow: 0 6px 16px #0008; }
+  #ctrl .tools { display: grid; grid-template-columns: repeat(5, 1fr) 1.1fr 1.3fr; gap: 5px; }
+  #ctrl .tools button { min-height: 44px; padding: 0; font-size: .88rem; }
+  #ctrl .tools .sw { border-color: #0006; }
+  #ctrl .tools .sw.on { outline: 3px solid var(--gold); outline-offset: 1px; }
+  #ctrl .tools .size { grid-row: span 2; display: grid; place-items: center; }
+  #ctrl .tools .size i { display: block; border-radius: 50%; background: var(--text); }
+  #ctrl .padnote { margin: 0; min-height: 0; text-align: center; color: var(--gold); font-weight: 800; }
+  #ctrl .padnote:empty { display: none; }
   #players { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-top: 8px; }
   .pchip { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 20px; background: var(--panel2); font-size: .82rem; font-weight: 800; max-width: 48%; }
   .pchip .av { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: .72rem "Lilita One", sans-serif; color: #fff; background: hsl(var(--h) 55% 45%); }
@@ -159,6 +177,15 @@
   #party.bigscreen .bigword b { font-size: clamp(3rem, 9vw, 7rem); }
   #party.bigscreen .plist .what, #party.bigscreen .answer { font-size: clamp(1.1rem, 2.4vw, 2rem); }
   #party.bigscreen .pchip { font-size: 1.1rem; }
+  /* (Commess's album on a TV: the page it came from beside the new one, so a drawing fits the height) */
+  #party.bigscreen #stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 4vw; }
+  #party.bigscreen #stage > :not(.page) { flex-basis: 100%; }
+  #party.bigscreen .page { max-width: 60vw; }
+  #party.bigscreen .page.small { max-width: 32vw; }
+  #party.bigscreen .page .cap { font-size: 1.2rem; }
+  #party.bigscreen .page .art { width: min(56vh, 60vw); }
+  #party.bigscreen .page.small .art { width: min(30vh, 32vw); }
+  #party.bigscreen .page .words { font-size: clamp(1.6rem, 3.4vw, 3rem); }
   #party.bigscreen .pchip .av { width: 40px; height: 40px; font-size: 1rem; }
   #joinHint { display: none; text-align: center; color: var(--muted); font-weight: 800; }
   #party.bigscreen #joinHint { display: block; font-size: 1.2rem; }
@@ -345,6 +372,7 @@
 <script src="js/imposter.js"></script>
 <script src="js/whoami.js"></script>
 <script src="js/picong.js"></script>
+<script src="js/commess.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/view.js"></script>

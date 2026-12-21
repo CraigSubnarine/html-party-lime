@@ -1,6 +1,7 @@
 // Headless playtest for Party Lime: drives the real page in Chromium. Menus and On Yuh Head on a phone and a desktop;
-// then rooms played by several pages at once (a host and guests, ?net=local): Imposter, Who Am I and Picong typed and
-// voted through the real controls, and Picong with the host on a big screen. Checks secrets (the imposter's page never
+// then rooms played by several pages at once (a host and guests, ?net=local): Imposter, Who Am I, Picong and Commess
+// typed, drawn (real pointer strokes on the pad) and voted through the real controls, and Picong and Commess with the
+// host on a big screen. Checks secrets (the imposter's page never
 // shows the word, nobody's page shows their own Who Am I word, the big screen shows no controls or secrets), layout,
 // the game over screens and page errors. Screenshots go to playtest-output/.
 // Run from this game's folder: node tools/playtest.js [--real]   (--real: rooms through Supabase, not ?net=local)
@@ -43,7 +44,7 @@ async function solo(browser, label, opts) {
   const { page, tap, shot } = P;
   await shot(`${label}-menu.png`);
   await tap('[data-action=play]');
-  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 4);
+  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 5);
   await shot(`${label}-games.png`);
   await tap('[data-game=headsup]');
   check(`${label} On Yuh Head: categories to pick`, (await page.locator('#catList button').count()) >= 10);
@@ -77,22 +78,36 @@ async function act(P, typed) {
   return P.page.evaluate(typed => {
     const c = document.getElementById('ctrl'), input = c.querySelector('input:not([disabled])');
     if (!document.getElementById('ui').hidden || document.getElementById('party').hidden) return false;
+    if (c.querySelector('canvas.pad') && c.querySelector('button.primary:disabled')) return 'pad'; // (the test draws on it)
     if (input) { input.value = typed; input.form.requestSubmit(); return 'write'; }
     const opt = c.querySelector('.opts button:not([disabled])');
     if (opt) { opt.click(); return 'choose'; }
     const btn = c.querySelector(':scope > button:not([disabled])');
-    if (btn && /Next|See who|final|round/i.test(btn.textContent)) { btn.click(); return 'button'; }
+    if (btn && /Next|See who|final|round|Love/i.test(btn.textContent)) { btn.click(); return /Love/.test(btn.textContent) ? 'like' : 'button'; }
     return false;
   }, typed);
 }
-async function playRoom(pages, game, { secrets }) {
+// Draws two strokes on the pad with the real pointer (a red one after picking red), then taps Done.
+async function doodle(P) {
+  const box = await P.page.locator('#ctrl canvas.pad').boundingBox();
+  if (!box) return;
+  const m = P.page.mouse, at = (fx, fy) => m.move(box.x + box.width * fx, box.y + box.height * fy);
+  await at(0.2, 0.3); await m.down();
+  for (let k = 1; k <= 8; k++) await at(0.2 + k * 0.07, 0.3 + 0.2 * Math.sin(k));
+  await m.up();
+  await P.page.locator('#ctrl .tools .sw').nth(3).click();
+  await at(0.4, 0.7); await m.down(); await at(0.8, 0.75); await m.up();
+  await P.page.locator('#ctrl button.primary').click();
+}
+async function playRoom(pages, game, { secrets, onAct = () => {} }) {
   const done = () => Promise.all(pages.map(P => P.shown('over'))).then(xs => xs.every(Boolean));
   let moves = 0, leak = null;
   for (let k = 0; k < 2500 && !(await done()); k++) {
     for (const P of pages) {
       if (secrets) leak ??= await secrets(P);
       const did = await act(P, `${P.name ?? 'Host'} says hi ${k}`).catch(() => false);
-      if (did) moves++;
+      if (did === 'pad') await doodle(P).catch(() => {});
+      if (did) { moves++; await onAct(P, did); }
     }
     await pages[0].page.waitForTimeout(40);
   }
@@ -144,9 +159,17 @@ async function room(browser, game, { bigScreen = false, guests = 2 } = {}) {
     }
     return null;
   };
-  const r = await playRoom([host, ...others], game, { secrets: () => leakCheck() });
+  const shots = new Set(), onAct = async (P, did) => {
+    if ((did === 'pad' || did === 'like') && !shots.has(did)) { shots.add(did); await P.shot(`room-${game}${bigScreen ? '-big' : ''}-${did}.png`); if (bigScreen && did === 'like') await host.shot(`room-${game}-big-album.png`); }
+  };
+  const r = await playRoom([host, ...others], game, { secrets: () => leakCheck(), onAct });
   check(`${tag}: played through to the game over screen on every phone`, r.finished, `${r.moves} moves`);
   check(`${tag}: secrets stay secret`, !r.leak, r.leak ?? '');
+  if (game === 'commess') {
+    const s = await host.page.evaluate(() => { const st = lime.app.T?.state; return st && { drawn: st.books.flat().filter(p => p?.d?.length >= 2).length, likes: st.scores.reduce((a, b) => a + b, 0) / 100 }; });
+    check(`${tag}: drawings made on the pad arrive`, s?.drawn > 0, JSON.stringify(s));
+    check(`${tag}: ❤ taps count`, s?.likes > 0, JSON.stringify(s));
+  }
   await host.shot(`room-${game}${bigScreen ? '-big' : ''}-over.png`);
   await others[0].shot(`room-${game}${bigScreen ? '-big' : ''}-over-guest.png`);
   const errs = [host, ...others].flatMap(P => P.errors);
@@ -164,6 +187,8 @@ async function room(browser, game, { bigScreen = false, guests = 2 } = {}) {
     if (!REAL) await room(browser, 'whoami');
     await room(browser, 'picong');
     if (!REAL) await room(browser, 'picong', { bigScreen: true, guests: 3 });
+    await room(browser, 'commess');
+    if (!REAL) await room(browser, 'commess', { bigScreen: true, guests: 3 });
   } catch (e) { check('playtest ran', false, e.stack); }
   await browser.close();
   srv.close();

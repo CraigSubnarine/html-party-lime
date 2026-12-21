@@ -72,3 +72,21 @@ const PROMPTS_ADULTS = [
   'The worst nickname for your partner', 'The real reason the party got shut down', 'A terrible name for a cocktail', 'The most awkward thing to say to your crush',
   'What the bouncer has seen', 'The worst place to get a tattoo', 'A rejected name for a love song',
 ];
+
+// Commess: first lines, for anyone who sends a blank one (and the stand-in players). Things you can draw, and get wrong.
+const COMMESS_STARTS = [
+  'A goat driving a maxi taxi', 'Tanty chasing a mosquito with a slipper', 'A Moko Jumbie stuck in a tree', 'An iguana eating doubles', 'Grandma winning a dance-off',
+  'A shark at the beach lime', 'A dog playing the steelpan', 'Papa Bois on a skateboard', 'A crab in a Carnival costume', 'A coconut with sunglasses',
+  'A pirate selling roti', 'A robot cutting the grass', 'The moon eating a mango', 'A chicken crossing the highway on a bicycle', 'A cat stuck in a hammock',
+  'A snowman in Trinidad', 'An astronaut liming at Maracas', 'A cow on the cricket pitch', 'A hummingbird drinking coconut water', 'A mermaid in a traffic jam',
+  'A dragon toasting marshmallows', 'A teacher fast asleep in class', 'A fisherman catching a boot', 'A cockroach flying at your face', 'A ghost at a fete',
+  'A unicorn in the rain', 'A volcano making popcorn', 'Two pigeons fighting over a bake', 'A police officer directing ducks', 'A baby driving a bus',
+  'A penguin on a hot day', 'Superman doing the laundry', 'A dentist with no teeth', 'An octopus playing football', 'A cake on fire',
+  'A giraffe at the cinema', 'Uncle asleep in the rocking chair', 'A monkey stealing a phone', 'A soucouyant at the dentist', 'A whale in a swimming pool',
+  'A man carrying a fridge up the stairs', 'A rooster crowing at midnight', 'A fish riding a wave', 'Somebody slipping on a banana peel', 'A pot of pelau with legs',
+];
+const COMMESS_STARTS_ADULTS = [
+  'A bachelor party in a maxi taxi', 'Somebody wining on a lamp post', 'The morning after J\'ouvert', 'A bouncer at a kiddies party', 'A first date gone very wrong',
+  'Uncle after six rum punches', 'Somebody hiding from their ex at the fete', 'A hangover on Ash Wednesday', 'Two people kissing in the rain', 'A wedding cake falling over',
+  'A drunk man arguing with a lamp post', 'Somebody sneaking home at 6 a.m.', 'A slow dance with a mannequin', 'Skinny dipping at Maracas', 'A love letter to a bottle of rum',
+];
