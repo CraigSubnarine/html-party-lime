@@ -1,6 +1,6 @@
-// Party Lime: menus, rooms, sound, saves and accounts (adapted from Card Lime). Room games run on the host's device
+// Game Night (folder html-party-lime): menus, rooms, sound, saves and accounts (adapted from Card Lime). Room games run on the host's device
 // (js/table.js) and every guest's phone shows the views it sends (js/view.js draws them). The host either plays too,
-// or hosts on a big screen: a laptop or TV that shows the game for the whole room and doesn't play. On Yuh Head is
+// or hosts on a big screen: a laptop or TV that shows the game for the whole room and doesn't play. On Your Head is
 // played on one phone, no room (js/headsup.js). Anything a player typed goes in with textContent only.
 const $ = id => document.getElementById(id);
 const store = {
@@ -8,14 +8,14 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const LIVE = ['headsup', 'imposter', 'whoami', 'picong', 'commess'];
-const SOON = [['Mamaguy', 'Bluff the answer'], ['Trivia race', 'Trini and general trivia']];
-const BOARD_WHAT = { headsup: 'Best On Yuh Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won', commess: 'Games won' };
+const SOON = [['Bluff', 'Make up fake answers, find the real one'], ['Trivia race', 'Quick-fire general knowledge']];
+const BOARD_WHAT = { headsup: 'Best On Your Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won', commess: 'Games won' };
 const testSpeed = window.limeSpeed ?? 1; // (the playtest speeds everything up)
 const testBots = new URLSearchParams(location.search).has('bots'); // (tests: stand-in players in the lobby)
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th');
 
 const settings = { sound: store.get('party-sound', true), flipTilt: store.get('party-fliptilt', false) };
-let save = store.get('party-save', {}); // w_<game>: games won, heads: best On Yuh Head score, posted_<mode>
+let save = store.get('party-save', {}); // w_<game>: games won, heads: best On Your Head score, posted_<mode>
 const session = (() => { try { return sessionStorage; } catch { return null; } })();
 const myId = (() => { let id = session?.getItem('party-id'); if (!id) { id = newId(); session?.setItem('party-id', id); } return id; })(); // per tab, so a reload rejoins
 let localName = store.get('party-name', null);
@@ -23,7 +23,7 @@ if (!localName) { localName = `Player ${100 + Math.floor(Math.random() * 900)}`;
 const myName = () => (account.user && account.name) || localName;
 
 const app = {
-  mode: null, // 'host' | 'guest' (a room), or 'heads' (On Yuh Head on this phone)
+  mode: null, // 'host' | 'guest' (a room), or 'heads' (On Your Head on this phone)
   bigScreen: false, // the host is a big screen, not a player
   game: store.get('party-game', 'imposter'), length: store.get('party-length', 'standard'),
   T: null, room: null, seats: [], playing: false, lobby: null, view: null, overShown: null, gid: 0, fxSeen: 0, ctrlKey: null,
@@ -152,7 +152,7 @@ function openRules(id = app.view?.game ?? app.game) {
 }
 
 // ---------- Rooms: hosting (as a player or on a big screen) and joining ----------
-const BOT_NAMES = ['Tanty', 'Boysie', 'Ravi', 'Shella', 'Uncle B', 'Keisha', 'Marcus', 'Joy'];
+const BOT_NAMES = ['Sam', 'Alex', 'Ravi', 'Mia', 'Leo', 'Keisha', 'Marcus', 'Joy'];
 const botName = seats => BOT_NAMES.find(n => !seats.some(s => s.name === n)) ?? 'Stand-in';
 function startTable(seats) {
   app.seats = seats;
@@ -308,8 +308,8 @@ function leaveGame() {
 }
 const joinLink = () => `${location.origin}${location.pathname}?room=${app.code}`;
 function share() {
-  const msg = `Come play ${GAMES[app.game].name} in Party Lime. Room code ${app.code}`;
-  if (navigator.share) navigator.share({ title: 'Party Lime', text: msg, url: joinLink() }).catch(() => {});
+  const msg = `Come play ${GAMES[app.game].name} in Game Night. Room code ${app.code}`;
+  if (navigator.share) navigator.share({ title: 'Game Night', text: msg, url: joinLink() }).catch(() => {});
   else navigator.clipboard?.writeText(`${msg}: ${joinLink()}`).then(() => { $('shareBtn').textContent = 'Link copied'; setTimeout(() => { $('shareBtn').textContent = 'Share the room'; }, 2000); }, () => {});
 }
 // Your move: the host's game takes it straight away; a guest sends it to the host.

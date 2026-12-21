@@ -1,7 +1,7 @@
-// Headless playtest for Party Lime: drives the real page in Chromium. Menus and On Yuh Head on a phone and a desktop;
-// then rooms played by several pages at once (a host and guests, ?net=local): Imposter, Who Am I, Picong and Commess
-// typed, drawn (real pointer strokes on the pad) and voted through the real controls, and Picong and Commess with the
-// host on a big screen. Checks secrets (the imposter's page never
+// Headless playtest for Game Night (folder html-party-lime): drives the real page in Chromium. Menus and On Your Head on a phone and a desktop;
+// then rooms played by several pages at once (a host and guests, ?net=local): Imposter, Who Am I, Punchline and Broken Telephone
+// typed, drawn (real pointer strokes on the pad) and voted through the real controls, and Punchline and Broken Telephone with the
+// host on a big screen (rooms use the games' ids: picong, commess). Checks secrets (the imposter's page never
 // shows the word, nobody's page shows their own Who Am I word, the big screen shows no controls or secrets), layout,
 // the game over screens and page errors. Screenshots go to playtest-output/.
 // Run from this game's folder: node tools/playtest.js [--real]   (--real: rooms through Supabase, not ?net=local)
@@ -38,7 +38,7 @@ const newCtx = async (browser, opts, speed = 0.05) => {
 };
 const fits = P => P.page.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1, small: [...document.querySelectorAll('#ctrl button, #ui .screen:not([hidden]) button')].filter(b => b.getBoundingClientRect().height && b.getBoundingClientRect().height < 44).length }));
 
-// ---------- Menus and On Yuh Head ----------
+// ---------- Menus and On Your Head ----------
 async function solo(browser, label, opts) {
   const touch = !!opts.hasTouch, ctx = await newCtx(browser, opts), P = await open(ctx, '', null, touch);
   const { page, tap, shot } = P;
@@ -47,21 +47,21 @@ async function solo(browser, label, opts) {
   check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 5);
   await shot(`${label}-games.png`);
   await tap('[data-game=headsup]');
-  check(`${label} On Yuh Head: categories to pick`, (await page.locator('#catList button').count()) >= 10);
+  check(`${label} On Your Head: categories to pick`, (await page.locator('#catList button').count()) >= 10);
   await tap('[data-length=short]');
-  await tap('#catList [data-cat="food"]');
+  await tap('#catList [data-cat="foods"]');
   await shot(`${label}-heads-setup.png`);
   await tap('[data-action=heads]');
   await page.waitForFunction(() => !document.getElementById('hCount').hidden || document.getElementById('hWord').textContent, null, { timeout: 5000 });
   await page.waitForFunction(() => document.getElementById('hCount').hidden && document.getElementById('hWord').textContent.length > 1, null, { timeout: 8000 });
   const first = await page.textContent('#hWord');
-  check(`${label} On Yuh Head: a Trini Food word shows`, await page.evaluate(w => CATEGORIES.find(c => c.id === 'food').words.includes(w), first), first);
+  check(`${label} On Your Head: a Food & Drink word shows`, await page.evaluate(w => CATEGORIES.find(c => c.id === 'foods').words.includes(w), first), first);
   await shot(`${label}-heads-word.png`);
   for (let k = 0; k < 3; k++) { await tap('#hRight'); await page.waitForTimeout(80); }
   await tap('#hPass');
   await page.waitForFunction(() => !document.getElementById('over').hidden, null, { timeout: 15000 }).catch(() => {});
   const res = await page.evaluate(() => ({ title: document.getElementById('overTitle').textContent, rows: document.querySelectorAll('#overTable tr').length }));
-  check(`${label} On Yuh Head: results when the time runs out`, /GOT!/.test(res.title) && res.rows >= 2, JSON.stringify(res));
+  check(`${label} On Your Head: results when the time runs out`, /GOT!/.test(res.title) && res.rows >= 2, JSON.stringify(res));
   await shot(`${label}-heads-results.png`);
   await tap('[data-action=menu]');
   await tap('[data-action=settings]');

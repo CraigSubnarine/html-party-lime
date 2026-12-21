@@ -79,7 +79,7 @@ GAMES.whoami = {
     };
   },
   bot(s, i) {
-    if (s.phase === 'ask') return s.rnd() < 0.2 ? { t: 'guessNow' } : { t: 'ask', text: pick(['Am I a person?', 'Am I an animal?', 'Am I Trini?', 'Can I fly?', 'Am I famous?', 'Am I food?'], s.rnd) };
+    if (s.phase === 'ask') return s.rnd() < 0.2 ? { t: 'guessNow' } : { t: 'ask', text: pick(['Am I a person?', 'Am I an animal?', 'Am I real?', 'Can I fly?', 'Am I famous?', 'Am I food?'], s.rnd) };
     if (s.phase === 'answer') return { t: 'answer', a: pick(['yes', 'no', 'maybe'], s.rnd) };
     return s.rnd() < 0.35 ? { t: 'guess', text: shown(s.words[i]) } : s.rnd() < 0.5 ? { t: 'guess', text: 'Banana' } : { t: 'pass' };
   },

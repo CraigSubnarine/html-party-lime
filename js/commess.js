@@ -1,4 +1,4 @@
-// Commess (Trini for a confused mess; plays like Gartic Phone). Everyone writes a line for someone else to draw. Then the
+// Broken Telephone (plays like Gartic Phone; its id is still 'commess', the leaderboard's key). Everyone writes a line for someone else to draw. Then the
 // books go round the room: draw the line you're handed, or write what the drawing you're handed shows, until each book
 // has a page from everyone (Short: up to 5 pages). Then the album: every book page by page, each page next to the one it
 // came from, and everyone taps ❤ on the pages they love: 100 points a ❤ to whoever made it. Most points wins.
@@ -9,11 +9,11 @@ const CM_COLORS = ['#1b1b1b', '#ffffff', '#9a9a9a', '#e53935', '#fb8c00', '#fdd8
 const CM_COLOR_NAMES = ['Black', 'White (rubs out)', 'Grey', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Brown'];
 const CM_SIZES = [5, 14, 34];
 const CM_MAX = 4000; // points in one drawing
-const CM_GUESSES = ['A potato with feelings', 'Abstract art', 'My uncle on a Sunday', 'A very sad cloud', 'Spaghetti?', 'A cat, probably', 'A doubles man in space', 'The traffic on the highway'];
+const CM_GUESSES = ['A potato with feelings', 'Abstract art', 'My uncle on a Sunday', 'A very sad cloud', 'Spaghetti?', 'A cat, probably', 'A hot dog in space', 'The traffic on the highway'];
 const CM_TIME = { write: 50000, draw: 80000, describe: 40000 };
 
 GAMES.commess = {
-  id: 'commess', name: 'Commess', min: 3, max: 10,
+  id: 'commess', name: 'Broken Telephone', min: 3, max: 10,
   blurb: 'Write, draw, guess, repeat. Like Gartic Phone.',
   lengths: { short: 'Books of up to 5 pages', standard: 'Every book goes round the whole room' },
   options: [{ id: 'adults', label: 'Adults pack (18+)', on: false }],
@@ -21,7 +21,7 @@ GAMES.commess = {
     'Everyone <b>writes a line</b> for someone else to draw: a thing, a person, something happening. Send it blank and you get one of ours.',
     'The books go round. You get the last page of somebody\'s book: words? <b>Draw them.</b> A drawing? <b>Write what it shows.</b> Nobody sees the earlier pages.',
     'Short game: books of up to 5 pages. Full game: every book goes round the whole room.',
-    '<b>The album:</b> every book is shown page by page, so you see the line turn into a commess. Tap <b>❤ Love it</b> on the pages you love: 100 points a ❤ to whoever made the page.',
+    '<b>The album:</b> every book is shown page by page, so you see how far the line drifted. Tap <b>❤ Love it</b> on the pages you love: 100 points a ❤ to whoever made the page.',
     'Most points wins. When the time runs out, what you\'ve drawn or typed so far is sent. Pages aren\'t saved, and the family filter stars out swearing unless the adults pack is on.',
   ],
   start(names, opts) {

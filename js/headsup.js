@@ -1,11 +1,11 @@
-// On Yuh Head (plays like Heads Up): one phone, held on your forehead with the screen facing your friends. They shout
+// On Your Head (plays like Heads Up): one phone, held on your forehead with the screen facing your friends. They shout
 // clues for the word on it; tilt the phone down when you get it, up to pass, before the time runs out. No phone tilt
 // (a laptop, or no permission)? Tap the right half for "got it" and the left half to pass.
 // Tilt: the phone's gravity reading along the screen's normal (z). Phones disagree on its sign (iPhones have reported
 // it upside down), so the sign is read when you tap Start (you're looking at the screen, so it faces up), and
 // Settings has "Flip tilt directions" as a backup.
 GAMES.headsup = {
-  id: 'headsup', name: 'On Yuh Head', local: true, min: 1, max: 1,
+  id: 'headsup', name: 'On Your Head', local: true, min: 1, max: 1,
   blurb: 'Phone on your forehead, friends shout clues. Like Heads Up.',
   lengths: { short: '60 seconds', standard: '90 seconds' },
   lengthLabels: ['60 seconds', '90 seconds'],

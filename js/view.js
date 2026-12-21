@@ -1,7 +1,7 @@
-// Party Lime: draws a room game's view (js/table.js): the title and countdown, your secret (your word, or that you're
+// Game Night: draws a room game's view (js/table.js): the title and countdown, your secret (your word, or that you're
 // the imposter), the stage everyone sees, your controls and the players. The big screen gets the same stage, large,
 // with nothing private. What players typed arrives already filtered by the host and goes in with textContent only.
-const REACTIONS = ['👍', '😂', '😮', '😡', '🔥', '👏', 'Wha?!', 'Haha!', 'Nice one!', 'Oh gosh!', 'Doh lie!', 'Good game'];
+const REACTIONS = ['👍', '😂', '😮', '😡', '🔥', '👏', 'What?!', 'Haha!', 'Nice one!', 'Oh no!', 'No way!', 'Good game'];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const initials = name => String(name).trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const hue = name => [...String(name)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
@@ -141,7 +141,7 @@ function drawCtrl(v) {
   }
   if (c.kind === 'buttons') for (const bt of c.buttons) { const b = text('button', bt.primary ? 'primary' : '', bt.label); b.addEventListener('click', () => { b.disabled = true; send(bt.move); }); box.append(b); }
 }
-// Drawings (Commess): strokes of [colour, size, x, y, x, y...] on a CM_W square page.
+// Drawings (Broken Telephone): strokes of [colour, size, x, y, x, y...] on a CM_W square page.
 function paint(ctx, strokes, scale) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);

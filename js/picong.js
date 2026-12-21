@@ -1,18 +1,18 @@
-// Picong (Trini for teasing banter; plays like Quiplash): every player answers two prompts on their phone, each prompt
+// Punchline (plays like Quiplash; its id is still 'picong', the leaderboard's key): every player answers two prompts on their phone, each prompt
 // going to two players. Then each prompt comes up with its two answers, nameless, and everyone else votes for the
-// funnier one: 100 points a vote (200 in round 2), and a PICONG! bonus for taking every vote. The final round gives
+// funnier one: 100 points a vote (200 in round 2), and a LANDSLIDE! bonus for taking every vote. The final round gives
 // everyone the same prompt and everyone votes (300 a vote). Most points wins.
-const PC_SAMPLES = ['A goat in a three-piece suit', "Tanty's secret recipe", 'Forty-five minutes of steups', 'Free doubles for life', 'One single flip-flop', 'A very confused iguana', 'Too much pepper', 'Soca at 6 a.m.', 'A maxi taxi with wings', 'Grandma, but faster'];
+const PC_SAMPLES = ['A goat in a three-piece suit', "Grandma's secret recipe", 'Forty-five minutes of sighing', 'Free pizza for life', 'One single flip-flop', 'A very confused iguana', 'Too much hot sauce', 'Karaoke at 6 a.m.', 'A bus with wings', 'Grandma, but faster'];
 
 GAMES.picong = {
-  id: 'picong', name: 'Picong', min: 3, max: 8,
+  id: 'picong', name: 'Punchline', min: 3, max: 8,
   blurb: 'Write the funniest answer, then vote. Like Quiplash.',
   lengths: { short: '1 round, then the final', standard: '2 rounds, then the final' },
   options: [{ id: 'adults', label: 'Adults pack (18+)', on: false }],
   rules: [
     'Everyone gets <b>two prompts</b> on their phone. Write the funniest answer you can for each.',
     'Each prompt goes to two players. Then the prompts come up one at a time with both answers, <b>no names</b>, and everyone else <b>votes</b> for the funnier one.',
-    '<b>100 points a vote</b> (200 in round 2). Take every vote for a <b>PICONG!</b> bonus.',
+    '<b>100 points a vote</b> (200 in round 2). Take every vote for a <b>LANDSLIDE!</b> bonus.',
     '<b>The final:</b> everyone answers the same prompt, and everyone votes for their favourite (not their own): 300 points a vote.',
     'Most points wins. Answers aren\'t saved, and the family filter stars out swearing unless the adults pack is on.',
   ],
@@ -71,7 +71,7 @@ GAMES.picong = {
         const by = s.authors[k][j], votes = s.names.map((_, v) => v).filter(v => s.votes[v] === j);
         return { text: say(s.ans[k][j]), seat: shown ? by : null, votes: shown ? votes.map(name) : null, gain: shown ? s.gainOf[j] : null, win: shown && s.winner === j };
       });
-      stage = [{ k: 'prompt', text: s.prompts[k], sub: shown ? (s.picong ? 'PICONG!' : '') : s.final ? 'Vote for your favourite' : 'Which is funnier?' }, { k: s.final ? 'list' : 'versus', items }];
+      stage = [{ k: 'prompt', text: s.prompts[k], sub: shown ? (s.picong ? 'LANDSLIDE!' : '') : s.final ? 'Vote for your favourite' : 'Which is funnier?' }, { k: s.final ? 'list' : 'versus', items }];
       const voter = pcVoters(s).includes(me);
       ctrl = shown || me < 0 ? null : !voter ? { kind: 'wait', text: "That's yours! Sit tight while they vote." } : s.votes[me] != null ? { kind: 'wait', text: 'Vote in!' }
         : { kind: 'choose', t: 'vote', field: 'i', label: 'Vote for the funnier answer', options: pcOptions(s).filter(j => !(s.final && s.authors[0][j] === me)).map(j => ({ label: say(s.ans[k][j]), value: j })) };
@@ -130,7 +130,7 @@ function pcReveal(s) {
   const top = Math.max(...counts);
   s.winner = counts.filter(c => c === top).length === 1 ? counts.indexOf(top) : null;
   s.picong = !s.final && voters > 1 && top === voters;
-  if (s.picong) { s.gainOf[s.winner] += per; fx(s, 'picong', 'PICONG!', s.authors[s.match][s.winner], true); }
+  if (s.picong) { s.gainOf[s.winner] += per; fx(s, 'picong', 'LANDSLIDE!', s.authors[s.match][s.winner], true); }
   s.gainOf.forEach((g, j) => { s.scores[s.authors[s.match][j]] += g; });
   s.phase = 'reveal';
   countdown(s, s.final ? 9000 : 6500);

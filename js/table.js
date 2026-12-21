@@ -1,14 +1,14 @@
-// Party Lime: runs one game in one room. Each game's rules are pure (js/imposter.js, ...):
+// Game Night: runs one game in one room. Each game's rules are pure (js/imposter.js, ...):
 //   start(names, opts), waiting(s) (who still has to act), apply(s, seat, move) (false if not allowed),
 //   advance(s) (a countdown ran out, or a pause ended), view(s, seat) and bot(s, seat) (a stand-in player for tests).
-//   Optional: canAct(s, seat), a move nobody is waited for (a ❤ in Commess's album).
+//   Optional: canAct(s, seat), a move nobody is waited for (a ❤ in Broken Telephone's album).
 // view(s, -1) is the big screen: only what the whole room may see. s.auto (ms) asks for advance(s) after that long;
 // s.tick changes when a new countdown starts, so a move in the meantime doesn't restart it. s.over ends the game.
 //
 // A view is { title, players: [{ score, tag, done }], stage: [blocks everyone sees], ctrl: your controls,
 // secret: { label, text } only you see, status }. The screen (js/view.js) knows nothing about the games.
 const GAMES = {};
-// A moment worth a call-out (the imposter caught, a PICONG!). Also carries reactions sent in rooms.
+// A moment worth a call-out (the imposter caught, a LANDSLIDE!). Also carries reactions sent in rooms.
 function fx(s, k, text, seat = null, big = false, extra = {}) {
   (s.fx ??= []).push({ id: (s.fxId = (s.fxId ?? 0) + 1), k, text, seat, big, ...extra });
   if (s.fx.length > 12) s.fx.shift();

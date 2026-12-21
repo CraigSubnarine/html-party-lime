@@ -1,4 +1,4 @@
-// Party Lime rooms (from Card Lime). The host's browser runs the table (js/table.js); guests only show the views the host sends them and
+// Game Night rooms (from Card Lime). The host's browser runs the table (js/table.js); guests only show the views the host sends them and
 // send back their moves. Card games send few messages, so it all goes over the Arcade's Supabase Realtime (no WebRTC):
 // presence on the room's channel says who's there, and each guest has a channel of its own with the host. What goes
 // over a guest's channel is encrypted with a key only that guest and the host share (ECDH, then AES-GCM), so nobody can

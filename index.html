@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1d0f3a">
-<title>Party Lime</title>
+<title>Game Night</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
@@ -141,7 +141,7 @@
   #ctrl .write input { flex: 1; }
   #ctrl .write button { flex: none; }
   #ctrl .wait.still::after { content: none; animation: none; }
-  /* Commess: pages of words or drawings, and the drawing pad */
+  /* Broken Telephone: pages of words or drawings, and the drawing pad */
   .page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .page .cap { margin: 0; color: var(--muted); font-weight: 800; text-align: center; }
   .page .words { max-width: 100%; padding: 14px 18px; border-radius: 14px; background: #fffdf4; color: #24123e; font: clamp(1.3rem, 6vw, 2rem)/1.15 "Lilita One", sans-serif;
@@ -177,7 +177,7 @@
   #party.bigscreen .bigword b { font-size: clamp(3rem, 9vw, 7rem); }
   #party.bigscreen .plist .what, #party.bigscreen .answer { font-size: clamp(1.1rem, 2.4vw, 2rem); }
   #party.bigscreen .pchip { font-size: 1.1rem; }
-  /* (Commess's album on a TV: the page it came from beside the new one, so a drawing fits the height) */
+  /* (Broken Telephone's album on a TV: the page it came from beside the new one, so a drawing fits the height) */
   #party.bigscreen #stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 4vw; }
   #party.bigscreen #stage > :not(.page) { flex-basis: 100%; }
   #party.bigscreen .page { max-width: 60vw; }
@@ -191,7 +191,7 @@
   #party.bigscreen #joinHint { display: block; font-size: 1.2rem; }
   #joinHint b { color: var(--gold); letter-spacing: .1em; }
 
-  /* ---------- On Yuh Head: the phone on your forehead ---------- */
+  /* ---------- On Your Head: the phone on your forehead ---------- */
   #heads { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: #2c1660; color: #fff; text-align: center; overflow: hidden; transition: background .15s; }
   #heads.right { background: #2a8a3a; } #heads.pass { background: #c86a10; } #heads.done { background: #3a1f7a; }
   #hWord { padding: 0 6vw; font: clamp(2.4rem, min(14vw, 16vh), 7rem)/1.05 "Lilita One", sans-serif; letter-spacing: .02em; text-shadow: 0 6px 0 #0006; overflow-wrap: anywhere; }
@@ -250,7 +250,7 @@
 
 <div id="ui">
   <section class="screen" id="main">
-    <h1>PARTY LIME<small>LET'S PLAY</small></h1>
+    <h1>GAME NIGHT<small>LET'S PLAY</small></h1>
     <p class="big" id="mainWins"></p>
     <button class="primary" data-action="play">Play</button>
     <button data-action="join">Join a room</button>
@@ -327,7 +327,7 @@
   <section class="screen" id="settings" hidden>
     <h2>SETTINGS</h2>
     <label class="row"><span>Sound</span><input type="checkbox" id="sound"></label>
-    <label class="row"><span>Flip tilt directions (On Yuh Head)</span><input type="checkbox" id="flipTilt"></label>
+    <label class="row"><span>Flip tilt directions (On Your Head)</span><input type="checkbox" id="flipTilt"></label>
     <label class="row" id="nameRow"><span>Your name</span></label>
     <input type="text" id="nameInput" maxlength="16" autocomplete="nickname" aria-label="Your name in rooms">
     <p class="hint" id="nameNote">Shown to the others in a room.</p>

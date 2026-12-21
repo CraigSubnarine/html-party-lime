@@ -1,4 +1,4 @@
-// Party Lime: the shared basics. Random numbers, tidying what players type (short, one line, a family filter), and
+// Game Night: the shared basics. Random numbers, tidying what players type (short, one line, a family filter), and
 // forgiving answer matching (Who Am I guesses, the Imposter's guess). Pure, no DOM; tools/check.js loads it too.
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 function seeded(seed) { // mulberry32 (tests)

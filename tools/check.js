@@ -1,8 +1,8 @@
-// Quick rules check for Party Lime, no browser: loads the game's plain scripts in Node (in page order, so they share
+// Quick rules check for Game Night (folder html-party-lime), no browser: loads the game's plain scripts in Node (in page order, so they share
 // globals as in the browser), then has stand-in players play whole games of each room game, checking that secrets
 // stay secret (the imposter never sees the word, nobody sees their own Who Am I word, the big screen sees nobody's,
-// Picong answers stay nameless until the reveal, Commess pages stay off the big screen until the album), plus the text
-// filter, answer matching, Commess's books and drawings by hand.
+// Punchline answers stay nameless until the reveal, Broken Telephone pages stay off the big screen until the album),
+// plus the text filter, answer matching, plain English content, and Broken Telephone's books and drawings by hand.
 // Run from the game folder: node tools/check.js [games]
 const fs = require('fs');
 const path = require('path');
@@ -22,9 +22,14 @@ const N = Number(process.argv[2]) || 40;
 check('filter: swearing starred in family mode, kept with the adults pack', clean('what the fuck', false) === 'what the ****' && clean('what the fuck', true) === 'what the fuck');
 check('filter: whole words only', clean('assist the class', false) === 'assist the class');
 check('filter: slurs starred even with the adults pack', !/nigga/i.test(clean('nigga', true)));
-check('matching: case, accents, "the" and small typos', sameAnswer('the hulk', 'The Hulk|Hulk') && sameAnswer('beyonce', 'Beyoncé|Beyonce') && sameAnswer('Machel Montanno', 'Machel Montano|Machel') && !sameAnswer('cat', 'Bat'));
+check('matching: case, accents, "the" and small typos', sameAnswer('the hulk', 'The Hulk|Hulk') && sameAnswer('beyonce', 'Beyoncé|Beyonce') && sameAnswer('Leonardo DiCapprio', 'Leonardo DiCaprio|DiCaprio') && !sameAnswer('cat', 'Bat'));
 check('content: every category has words, every word list is clean of repeats', CATEGORIES.every(c => c.words.length >= 20 && new Set(c.words).size === c.words.length), CATEGORIES.filter(c => new Set(c.words).size !== c.words.length).map(c => c.name).join());
-check('content: enough prompts for a full Picong game of 8', PROMPTS.length >= 8 * 2 + 1 && new Set(PROMPTS).size === PROMPTS.length);
+// Craig (2026-12-21): plain English, no Trini slang or local references, except the opt-in Trinidad & Tobago category.
+const LOCAL = /\b(trini\w*|trinidad|tobago|tanty|steups|fete|lime|liming|maxi|soca|doubles|pelau|roti|callaloo|j'ouvert|carnival|panorama|moko|jumbie|picong|commess|mamaguy|yuh|doh|wha|wine|wining|maracas|aloo|pastelle|sorrel|soucouyant|douen|papa bois|anansi|calypso|kaiso|parang|bacchanal|tabanca|ibis|savannah|lara|machel|sparrow|kitchener|steelpan|panman)\b/i;
+const texts = [...CATEGORIES.filter(c => c.id !== 'trinidad').flatMap(c => [c.name, ...c.words]), ...WHOAMI, ...WHOAMI_ADULTS, ...PROMPTS, ...PROMPTS_ADULTS, ...COMMESS_STARTS, ...COMMESS_STARTS_ADULTS,
+  ...PC_SAMPLES, ...CM_GUESSES, ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
+check('content: plain English (Trinidad & Tobago only in its own category)', !texts.some(t => LOCAL.test(t)), texts.filter(t => LOCAL.test(t)).slice(0, 5).join(' | '));
+check('content: enough prompts for a full Punchline game of 8', PROMPTS.length >= 8 * 2 + 1 && new Set(PROMPTS).size === PROMPTS.length);
 
 // ---------- Whole games ----------
 const secretsLeak = T => {
@@ -61,7 +66,7 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess']) {
   while (!T.state.over && k++ < 500) { if (T.state.auto == null) break; T.G.advance(T.state); }
   check(`${g}: ends on its own when nobody plays`, !!T.state.over, `phase ${T.state.phase}`);
 }
-// ---------- Commess by hand ----------
+// ---------- Broken Telephone by hand ----------
 {
   const junk = cmStrokes([[0, 1, 10, 20, 30, 40], [99, 0, 1, 1], [1, 7, 1, 1], 'x', [2, 0, '<b>', 1e9, -5, 3.6], [3, 2, 5]]);
   check('commess: drawings from guests are made safe', JSON.stringify(junk) === '[[0,1,10,20,30,40],[2,0,0,600,0,4]]', JSON.stringify(junk));
