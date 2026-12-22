@@ -29,7 +29,7 @@ const LOCAL = /\b(trini\w*|trinidad|tobago|tanty|steups|fete|lime|liming|maxi|so
 const texts = [...CATEGORIES.filter(c => c.id !== 'trinidad').flatMap(c => [c.name, ...c.words]), ...WHOAMI, ...WHOAMI_ADULTS, ...PROMPTS, ...PROMPTS_ADULTS, ...COMMESS_STARTS, ...COMMESS_STARTS_ADULTS,
   ...PC_SAMPLES, ...CM_GUESSES, ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
 check('content: plain English (Trinidad & Tobago only in its own category)', !texts.some(t => LOCAL.test(t)), texts.filter(t => LOCAL.test(t)).slice(0, 5).join(' | '));
-check('content: enough prompts for a full Punchline game of 8', PROMPTS.length >= 8 * 2 + 1 && new Set(PROMPTS).size === PROMPTS.length);
+check('content: enough prompts for a full Punchline game of 10', PROMPTS.length >= 10 * 2 + 1 && new Set(PROMPTS).size === PROMPTS.length);
 
 // ---------- Whole games ----------
 const secretsLeak = T => {
@@ -43,7 +43,7 @@ const secretsLeak = T => {
   }
   return null;
 };
-for (const g of ['imposter', 'whoami', 'picong', 'commess']) for (const n of [3, 5, 8]) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess']) for (const n of [3, 5, 8, 10]) {
   let err = null, leak = null, moves = 0;
   const won = Array(n).fill(0);
   for (let m = 0; m < N && !err; m++) {

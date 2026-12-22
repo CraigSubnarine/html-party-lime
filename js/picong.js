@@ -5,7 +5,7 @@
 const PC_SAMPLES = ['A goat in a three-piece suit', "Grandma's secret recipe", 'Forty-five minutes of sighing', 'Free pizza for life', 'One single flip-flop', 'A very confused iguana', 'Too much hot sauce', 'Karaoke at 6 a.m.', 'A bus with wings', 'Grandma, but faster'];
 
 GAMES.picong = {
-  id: 'picong', name: 'Punchline', min: 3, max: 8,
+  id: 'picong', name: 'Punchline', min: 3, max: 10,
   blurb: 'Write the funniest answer, then vote. Like Quiplash.',
   lengths: { short: '1 round, then the final', standard: '2 rounds, then the final' },
   options: [{ id: 'adults', label: 'Adults pack (18+)', on: false }],
