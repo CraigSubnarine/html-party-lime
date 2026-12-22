@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d0f3a">
+<title>Hotspot test</title>
+<style>
+  body { margin: 0 auto; max-width: 520px; padding: 14px 14px 40px; background: #1d0f3a; color: #fff; font: 600 16px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 1.5rem; margin: 0 0 8px; color: #b8ec4a; } h2 { font-size: 1.1rem; margin: 18px 0 6px; }
+  button { display: block; width: 100%; min-height: 54px; margin: 8px 0; border: 0; border-radius: 12px; background: #b8ec4a; color: #183008; font: 800 1.05rem system-ui, sans-serif; }
+  button.alt { background: #3a2a6a; color: #fff; }
+  ol { padding-left: 20px; }
+  .box { background: #2e2056; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+  .ok { color: #b8ec4a; } .bad { color: #ff9aa8; }
+  #qr { background: #fff; border-radius: 12px; padding: 14px; } #qr svg { display: block; width: 100%; height: auto; }
+  video { width: 100%; border-radius: 12px; background: #000; }
+  #log { font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Hotspot test</h1>
+<p>Can two phones talk to each other with no internet? This page finds out.</p>
+<div class="box" id="saved">Saving this page to your phone…</div>
+
+<div id="start">
+  <details class="box" open><summary>How to run the test</summary>
+    <ol>
+      <li><b>While you have internet</b>, open this page on both phones and wait for “Saved”.</li>
+      <li>Turn mobile data <b>off</b> on both phones. Turn on the hotspot on one and join it from the other. If a phone won’t offer a hotspot with data off (iPhones often won’t), leave its data on: the test still only uses the hotspot.</li>
+      <li>Open this page again on both.</li>
+      <li>One phone taps <b>Host</b>, the other taps <b>Join</b>. Follow the steps: each phone scans the other’s code.</li>
+    </ol>
+  </details>
+  <button id="hostBtn">Host</button>
+  <button id="joinBtn">Join</button>
+</div>
+
+<h2 id="step" hidden></h2>
+<div id="qr" hidden></div>
+<video id="video" playsinline muted hidden></video>
+<button id="scanBtn" hidden></button>
+
+<div id="linked" hidden>
+  <div class="box" id="result"></div>
+  <button id="pingBtn">Send a test message</button>
+  <button class="alt" id="bigBtn">Send a drawing-sized message</button>
+  <button class="alt" id="moreBtn" hidden>Add another phone</button>
+</div>
+
+<h2>What happened</h2>
+<div class="box" id="log"></div>
+<button class="alt" id="copyBtn">Copy the results</button>
+
+<script src="lib/qrcode.js"></script>
+<script src="lib/jsQR.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const t0 = Date.now(), peers = []; // peers: { pc, ch }
+let role = null, pending = null, stream = null, scanning = 0;
+
+function log(msg, bad) {
+  const line = document.createElement('div');
+  line.textContent = `${((Date.now() - t0) / 1000).toFixed(1)}s  ${msg}`;
+  if (bad) line.className = 'bad';
+  $('log').append(line);
+}
+const step = t => { $('step').textContent = t; $('step').hidden = !t; };
+const show = (id, on) => { $(id).hidden = !on; };
+
+// ---------- Saved for offline ----------
+(async () => {
+  const el = $('saved');
+  const done = (ok, msg) => { el.textContent = msg; el.className = `box ${ok ? 'ok' : 'bad'}`; log(msg, !ok); };
+  if (!('serviceWorker' in navigator)) return done(false, 'This browser can’t save pages for offline use.');
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    done(true, `Saved ✓ This page now opens with no internet.${navigator.onLine ? '' : ' (You are offline now.)'}`);
+  } catch (e) { done(false, `Couldn’t save the page: ${e.message}`); }
+})();
+
+// ---------- Camera ----------
+// Asked for before the code is made: a browser allowed to use the camera also puts the phone's real local address in
+// the code, instead of a hidden ".local" name that many hotspots can't look up.
+async function camera() {
+  if (stream?.active) return stream;
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  return stream;
+}
+function stopCamera() {
+  scanning++;
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null;
+  show('video', false);
+}
+async function scan(want) {
+  const run = ++scanning, video = $('video'), canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+  video.srcObject = await camera();
+  show('video', true);
+  await video.play();
+  return new Promise(resolve => {
+    (function look() {
+      if (run !== scanning) return;
+      if (video.videoWidth) {
+        const k = Math.min(1, 900 / video.videoWidth);
+        canvas.width = video.videoWidth * k; canvas.height = video.videoHeight * k;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const found = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+        if (found) {
+          try {
+            const d = JSON.parse(found.data);
+            if (d.t === want && d.sdp) { show('video', false); return resolve(d); }
+          } catch {}
+        }
+      }
+      setTimeout(look, 150);
+    })();
+  });
+}
+
+// ---------- Connection ----------
+function showCode(data) {
+  const q = qrcode(0, 'L');
+  q.addData(JSON.stringify(data));
+  q.make();
+  $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  show('qr', true);
+}
+const addresses = sdp => [...sdp.matchAll(/^a=candidate:\S+ \d+ (\S+) \S+ (\S+) \d+ typ (\S+)/gim)].map(m => `${m[1].toLowerCase()} ${m[2].endsWith('.local') ? 'hidden-name' : m[2].includes(':') ? 'IPv6' : 'IPv4'} ${m[3]}`);
+function newPeer() {
+  const pc = new RTCPeerConnection({ iceServers: [] }), peer = { pc, ch: null, n: peers.length + 1 }; // no outside servers: local network only
+  pc.addEventListener('connectionstatechange', () => {
+    log(`phone ${peer.n}: ${pc.connectionState}`, pc.connectionState === 'failed');
+    if (pc.connectionState === 'failed') step('Couldn’t connect. Copy the results below and send them to me.');
+  });
+  return peer;
+}
+// The whole description, addresses included, so one code carries everything.
+async function gathered(pc) {
+  if (pc.iceGatheringState !== 'complete') await new Promise(r => { pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && r()); setTimeout(r, 4000); });
+  const found = addresses(pc.localDescription.sdp);
+  log(`this phone’s addresses: ${found.join(', ') || 'none found'}`, !found.length);
+  return pc.localDescription.sdp;
+}
+function wire(peer, ch) {
+  peer.ch = ch;
+  ch.onopen = () => {
+    peers.includes(peer) || peers.push(peer);
+    stopCamera(); show('qr', false); show('scanBtn', false); step('');
+    show('linked', true); show('moreBtn', role === 'host');
+    $('result').textContent = `Connected ✓ ${role === 'host' ? `${peers.filter(p => p.ch.readyState === 'open').length} phone(s) joined.` : 'You’re joined to the host.'}`;
+    $('result').className = 'box ok';
+    log(`phone ${peer.n}: connected, ${navigator.onLine ? 'but this phone says it is ONLINE' : 'with this phone offline'}`);
+    ping(peer);
+  };
+  ch.onclose = () => log(`phone ${peer.n}: disconnected`, true);
+  ch.onmessage = ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.t === 'ping') ch.send(JSON.stringify({ t: 'pong', at: m.at, size: data.length }));
+    if (m.t === 'pong') log(`phone ${peer.n}: ${Math.round(m.size / 1024) || '<1'} KB there and back in ${Math.round(performance.now() - m.at)} ms`);
+  };
+}
+const ping = (peer, pad = '') => peer.ch.readyState === 'open' && peer.ch.send(JSON.stringify({ t: 'ping', at: performance.now(), pad }));
+
+async function needCamera() {
+  try { await camera(); return true; }
+  catch (e) { log(`camera: ${e.message}`, true); step('This test needs the camera. Allow it, then reload the page.'); return false; }
+}
+async function host() {
+  role = 'host';
+  show('start', false); show('linked', false); show('moreBtn', false);
+  if (!(await needCamera())) return;
+  stopCamera();
+  step('Making your code…');
+  const peer = pending = newPeer();
+  peer.n = peers.length + 1;
+  await camera(); // (held while the addresses are collected)
+  wire(peer, peer.pc.createDataChannel('game'));
+  await peer.pc.setLocalDescription(await peer.pc.createOffer());
+  showCode({ t: 'offer', sdp: await gathered(peer.pc) });
+  stopCamera();
+  step('1. The other phone taps Join and scans this code.');
+  $('scanBtn').textContent = '2. Now scan their code';
+  show('scanBtn', true);
+  $('scanBtn').onclick = async () => {
+    show('scanBtn', false); show('qr', false);
+    step('Point your camera at the code on their phone.');
+    const d = await scan('answer');
+    stopCamera();
+    step('Connecting…');
+    try { await pending.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }); } catch (e) { log(e.message, true); }
+    setTimeout(() => { if (pending.ch.readyState !== 'open') { log('still not connected after 15 s', true); step('Couldn’t connect. Copy the results below and send them to me.'); } }, 15000);
+  };
+}
+async function join() {
+  role = 'guest';
+  show('start', false);
+  if (!(await needCamera())) return;
+  step('Point your camera at the host’s code.');
+  const d = await scan('offer');
+  step('Making your code…');
+  const peer = newPeer();
+  peer.pc.ondatachannel = e => wire(peer, e.channel);
+  await peer.pc.setRemoteDescription({ type: 'offer', sdp: d.sdp });
+  await peer.pc.setLocalDescription(await peer.pc.createAnswer());
+  showCode({ t: 'answer', sdp: await gathered(peer.pc) });
+  stopCamera();
+  step('Now the host scans this code.');
+}
+
+$('hostBtn').onclick = host;
+$('joinBtn').onclick = join;
+$('moreBtn').onclick = host;
+$('pingBtn').onclick = () => peers.forEach(p => ping(p));
+$('bigBtn').onclick = () => peers.forEach(p => ping(p, 'x'.repeat(45 * 1024)));
+$('copyBtn').onclick = async () => {
+  const report = `Hotspot test\n${navigator.userAgent}\n${$('log').innerText}`;
+  try { await navigator.clipboard.writeText(report); $('copyBtn').textContent = 'Copied ✓'; }
+  catch { getSelection().selectAllChildren($('log')); $('copyBtn').textContent = 'Selected: now copy it'; }
+};
+</script>
+</body>
+</html>
