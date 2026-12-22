@@ -7,9 +7,9 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const LIVE = ['headsup', 'imposter', 'whoami', 'picong', 'commess'];
+const LIVE = ['headsup', 'imposter', 'whoami', 'picong', 'commess', 'signals'];
 const SOON = [['Bluff', 'Make up fake answers, find the real one'], ['Trivia race', 'Quick-fire general knowledge']];
-const BOARD_WHAT = { headsup: 'Best On Your Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won', commess: 'Games won' };
+const BOARD_WHAT = { headsup: 'Best On Your Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won', commess: 'Games won', signals: 'Games won' };
 const testSpeed = window.limeSpeed ?? 1; // (the playtest speeds everything up)
 const testBots = new URLSearchParams(location.search).has('bots'); // (tests: stand-in players in the lobby)
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th');
@@ -325,8 +325,8 @@ function showOver(v) {
   // Points are each row's last cell. Everyone tied for first wins; nobody wins if nobody scored.
   const pts = seat => v.over.rows.find(r => r.seat === seat)?.cells.at(-1) ?? 0, top = pts(v.over.places[0]), tops = v.over.places.filter(i => pts(i) === top);
   const place = v.me < 0 ? 0 : 1 + v.over.places.filter(i => pts(i) > pts(v.me)).length, won = place === 1 && top > 0;
-  $('overTitle').textContent = !(top > 0) ? 'NOBODY SCORED!' : v.me < 0 ? (tops.length > 1 ? "IT'S A TIE!" : `${v.players[tops[0]].name.toUpperCase()} WINS!`)
-    : won ? (tops.length > 1 ? 'TIED FOR 1ST!' : 'YOU WIN!') : `${ordinal(place).toUpperCase()} PLACE`;
+  $('overTitle').textContent = !(top > 0) ? 'NOBODY SCORED!' : v.me < 0 ? (v.over.teams && top > 0 ? `${v.over.rows.find(r => r.seat === tops[0]).cells[0].toUpperCase()} TEAM WINS!` : tops.length > 1 ? "IT'S A TIE!" : `${v.players[tops[0]].name.toUpperCase()} WINS!`)
+    : won ? (v.over.teams ? 'YOUR TEAM WINS!' : tops.length > 1 ? 'TIED FOR 1ST!' : 'YOU WIN!') : v.over.teams ? 'THE OTHER TEAM WINS' : `${ordinal(place).toUpperCase()} PLACE`;
   const t = $('overTable');
   t.replaceChildren();
   const head = document.createElement('tr');

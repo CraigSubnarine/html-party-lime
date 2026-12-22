@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess', 'signals']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -27,7 +27,7 @@ check('content: every category has words, every word list is clean of repeats', 
 // Craig (2026-12-21): plain English, no Trini slang or local references, except the opt-in Trinidad & Tobago category.
 const LOCAL = /\b(trini\w*|trinidad|tobago|tanty|steups|fete|lime|liming|maxi|soca|doubles|pelau|roti|callaloo|j'ouvert|carnival|panorama|moko|jumbie|picong|commess|mamaguy|yuh|doh|wha|wine|wining|maracas|aloo|pastelle|sorrel|soucouyant|douen|papa bois|anansi|calypso|kaiso|parang|bacchanal|tabanca|ibis|savannah|lara|machel|sparrow|kitchener|steelpan|panman)\b/i;
 const texts = [...CATEGORIES.filter(c => c.id !== 'trinidad').flatMap(c => [c.name, ...c.words]), ...WHOAMI, ...WHOAMI_ADULTS, ...PROMPTS, ...PROMPTS_ADULTS, ...COMMESS_STARTS, ...COMMESS_STARTS_ADULTS,
-  ...PC_SAMPLES, ...CM_GUESSES, ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
+  ...PC_SAMPLES, ...CM_GUESSES, ...SG_WORDS, ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
 check('content: plain English (Trinidad & Tobago only in its own category)', !texts.some(t => LOCAL.test(t)), texts.filter(t => LOCAL.test(t)).slice(0, 5).join(' | '));
 check('content: enough prompts for a full Punchline game of 10', PROMPTS.length >= 10 * 2 + 1 && new Set(PROMPTS).size === PROMPTS.length);
 
@@ -38,12 +38,13 @@ const secretsLeak = T => {
     const v = JSON.stringify(T.view(me));
     if (g === 'imposter' && s.phase !== 'result' && s.phase !== 'done' && (me === s.imp || me === -1) && v.toLowerCase().includes(`"${shown(s.word).toLowerCase()}"`)) return `seat ${me} sees the word in ${s.phase}`;
     if (g === 'whoami') for (let k = 0; k < s.names.length; k++) if (!s.solved[k] && (k === me || me === -1) && v.includes(`"text":"${shown(s.words[k])}"`)) return `seat ${me} sees ${k}'s word`;
+    if (g === 'signals' && s.phase !== 'end' && (me < 0 || me !== sgSignaller(s, sgTeam(me))) && JSON.parse(v).stage[1].cells.some(c => !c.open && c.colour != null)) return `seat ${me} sees the key`;
     if (g === 'picong' && s.phase === 'vote' && JSON.parse(v).stage.some(b => b.items?.some(it => it.seat != null))) return 'names shown before the reveal';
     if (g === 'commess' && CM_TIME[s.phase] && JSON.parse(v).stage.filter(b => b.k === 'page').length > (me < 0 ? 0 : 1)) return `seat ${me} sees other pages in ${s.phase}`;
   }
   return null;
 };
-for (const g of ['imposter', 'whoami', 'picong', 'commess']) for (const n of [3, 5, 8, 10]) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals']) for (const n of g === 'signals' ? [4, 5, 8, 10] : [3, 5, 8, 10]) {
   let err = null, leak = null, moves = 0;
   const won = Array(n).fill(0);
   for (let m = 0; m < N && !err; m++) {
@@ -60,11 +61,22 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess']) for (const n of [3,
   check(`${g} with ${n}: secrets stay secret`, !leak, leak ?? '');
 }
 // The countdowns: nobody does anything and every game still ends.
-for (const g of ['imposter', 'whoami', 'picong', 'commess']) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals']) {
   const T = createTable(g, ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(5), length: 'short' });
   let k = 0;
   while (!T.state.over && k++ < 500) { if (T.state.auto == null) break; T.G.advance(T.state); }
   check(`${g}: ends on its own when nobody plays`, !!T.state.over, `phase ${T.state.phase}`);
+}
+// ---------- Secret Signals by hand ----------
+{
+  check('signals: enough words, no repeats', SG_WORDS.length >= 25 * 3 && new Set(SG_WORDS).size === SG_WORDS.length);
+  const T = createTable('signals', ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(3), length: 'short' });
+  const s = T.state, t = s.turn, giver = sgSignaller(s, t), guesser = sgGuessers(s, t)[0];
+  check('signals: a clue is one word and not on the board', !T.act(giver, { t: 'clue', text: s.words[0] }) && !T.act(giver, { t: 'clue', text: 'two words' }) && !T.act(guesser, { t: 'clue', text: 'Zzz' }) && T.act(giver, { t: 'clue', text: 'Zzz' }) && T.act(giver, { t: 'count', n: 2 }));
+  const own = s.key.indexOf(t), trap = s.key.indexOf('x');
+  check('signals: the first tap suggests, the second opens', T.act(guesser, { t: 'tap', i: own }) && !s.open[own] && T.act(guesser, { t: 'tap', i: own }) && s.open[own] && s.turn === t);
+  T.act(guesser, { t: 'tap', i: trap }); T.act(guesser, { t: 'tap', i: trap });
+  check('signals: the trap loses the board', s.phase === 'end' && s.winner === 1 - t);
 }
 // ---------- Broken Telephone by hand ----------
 {

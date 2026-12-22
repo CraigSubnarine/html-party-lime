@@ -3,7 +3,7 @@
 Party games for a room full of friends: everyone plays on their own phone in a room, with an optional big screen (a laptop or TV) that shows the game to the room. Plain HTML/CSS/JS, no engine. The sister suite of Card Lime. It was called Party Lime until 2026-12-21; the folder, repo and web address kept that name so links and leaderboards still work.
 Live at https://craigsubnarine.github.io/html-party-lime/ (on the Arcade).
 
-**Games:** On Your Head (like Heads Up, one phone), Imposter (one player doesn't know the word), Who Am I? (everyone has a word they can't see), Punchline (write the funniest answer, then vote; like Quiplash), Broken Telephone (write, draw, describe, pass it on; like Gartic Phone). Coming next: Bluff (make up fake answers, find the real one), Trivia race. Everything is in plain English with general content (Craig, 2026-12-21); the one local touch is an opt-in Trinidad & Tobago category in On Your Head. Plan and design calls: `../party-lime-plan.md`.
+**Games:** On Your Head (like Heads Up, one phone), Imposter (one player doesn't know the word), Who Am I? (everyone has a word they can't see), Punchline (write the funniest answer, then vote; like Quiplash), Broken Telephone (write, draw, describe, pass it on; like Gartic Phone), Secret Signals (two teams find their words from one-word clues; 4-10 players). Coming next: Bluff (make up fake answers, find the real one), Trivia race. Everything is in plain English with general content (Craig, 2026-12-21); the one local touch is an opt-in Trinidad & Tobago category in On Your Head. Plan and design calls: `../party-lime-plan.md`.
 
 ## How to run
 

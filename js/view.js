@@ -20,6 +20,7 @@ function render(v) {
   // The countdown: kept from when it started, so it doesn't jump with every update.
   if (!v.timer) { timerEnd = 0; $('timer').hidden = true; }
   else if (fresh || v.step !== prev?.step || !timerEnd) { timerEnd = Date.now() + v.timer.left; timerTotal = v.timer.total; $('timer').hidden = false; }
+  $('party').classList.toggle('board-game', (v.stage ?? []).some(b => b.k === 'grid')); // (25 words need the room)
   drawSecret(v);
   drawStage(v);
   drawCtrl(v);
@@ -89,6 +90,16 @@ function drawStage(v) {
       c.className = 'art';
       d.append(c);
       fitArt(c, b.d);
+    } else if (b.k === 'grid') { // Secret Signals: 25 words; a colour shows once opened (or to a signaller)
+      const d = text('div', 'grid');
+      b.cells.forEach((c, i) => {
+        const cell = text('button', ['cell', c.colour != null && `c${c.colour}`, c.open && 'open', c.pick && 'pick'].filter(Boolean).join(' '), c.word);
+        cell.disabled = !b.tap || c.open;
+        if (c.colour != null) cell.setAttribute('aria-label', `${c.word}: ${{ 0: 'Red', 1: 'Blue', n: 'nobody', x: 'the trap' }[c.colour]}`);
+        cell.addEventListener('click', () => { sfx.send(); send({ t: 'tap', i }); });
+        d.append(cell);
+      });
+      box.append(d);
     } else if (b.k === 'scores') {
       const d = text('div', 'scores'), ol = document.createElement('ol');
       if (b.title) d.append(text('h3', '', b.title));

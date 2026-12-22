@@ -215,6 +215,26 @@
     text-align: center; font-weight: 800; box-shadow: 0 10px 30px #000a; width: min(90vw, 340px); }
   #banner button { margin-top: 10px; width: 100%; }
   @media (max-height: 520px) { h1 { font-size: 2.4rem; } }
+  /* Secret Signals: the board of words. The role card and the players shrink so all 25 fit on a phone. */
+  #party.board-game:not(.bigscreen) .secret { display: flex; justify-content: center; align-items: baseline; gap: 8px; padding: 2px 8px; }
+  #party.board-game:not(.bigscreen) .secret b { font-size: 1.1rem; }
+  #party.board-game:not(.bigscreen) #stage .prompt h2 { font-size: 1.2rem; margin: 0; }
+  #party.board-game:not(.bigscreen) #stage .prompt p { font-size: .8rem; margin: 0; }
+  #party.board-game #stage { flex-shrink: 0; }
+  #party.board-game #players { gap: 3px; }
+  #party.board-game #players .pchip { padding: 1px 6px 1px 2px; gap: 3px; font-size: .68rem; min-height: 0; }
+  #party.board-game #players .pchip .av { width: 18px; height: 18px; font-size: .55rem; }
+  #party.board-game #players .pchip .sc { display: none; }
+  #party.board-game #players .pchip .tg { font-size: .62rem; }
+  .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 640px; margin: 0 auto; }
+  .grid .cell { min-height: 48px; min-width: 0; padding: 2px; border: 2px solid #0003; border-radius: 8px; background: #f3ead6; color: #241a10; font: 800 clamp(.56rem, 2.7vw, .9rem) Nunito, sans-serif; overflow: hidden; box-shadow: 0 2px 0 #0006; }
+  .grid .cell:disabled { opacity: 1; cursor: default; }
+  .grid .cell.c0 { background: #c8323c; color: #fff; } .grid .cell.c1 { background: #2562c9; color: #fff; }
+  .grid .cell.cn { background: #b7a98a; } .grid .cell.cx { background: #111; color: #fff; border-color: #ffd23a; }
+  .grid .cell.open { opacity: .6; box-shadow: none; text-decoration: line-through; }
+  .grid .cell.pick { outline: 3px solid #ffd84a; outline-offset: 1px; }
+  .bigscreen .grid { max-width: 900px; gap: 8px; }
+  .bigscreen .grid .cell { min-height: 11vh; font-size: clamp(1rem, 2vw, 1.7rem); }
 </style>
 </head>
 <body>
@@ -373,6 +393,7 @@
 <script src="js/whoami.js"></script>
 <script src="js/picong.js"></script>
 <script src="js/commess.js"></script>
+<script src="js/signals.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/view.js"></script>
