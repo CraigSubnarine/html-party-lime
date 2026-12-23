@@ -6,7 +6,7 @@ GAMES.whoami = {
   id: 'whoami', name: 'Who Am I?', min: 2, max: 10,
   blurb: "Everyone can see your word but you. Ask yes-or-no questions to work it out.",
   lengths: { short: 'Up to 4 questions each', standard: 'Up to 8 questions each' },
-  options: [{ id: 'adults', label: 'Adults pack (18+)', on: false }],
+  options: [{ id: 'unlimited', label: 'Unlimited questions and guesses', on: false }, { id: 'adults', label: 'Adults pack (18+)', on: false }],
   rules: [
     'Everyone gets a <b>word</b>: a person, a character, an animal or a thing. You can see everyone\'s word on your phone, but <b>not your own</b>.',
     'On your turn, ask a <b>yes-or-no question</b> about your word ("Am I a person?"). Type it, or just say it out loud and tap Ask.',
@@ -17,7 +17,7 @@ GAMES.whoami = {
   ],
   start(names, opts) {
     const rnd = opts.rnd ?? rand, pool = shuffle([...WHOAMI, ...(opts.adults ? WHOAMI_ADULTS : [])], rnd);
-    const s = { names, n: names.length, words: pool.slice(0, names.length), scores: names.map(() => 0), solved: names.map(() => false), asked: names.map(() => 0), max: opts.length === 'short' ? 4 : 8, adults: !!opts.adults, rnd, turn: Math.floor(rnd() * names.length), auto: null, round: 0 };
+    const s = { names, n: names.length, words: pool.slice(0, names.length), scores: names.map(() => 0), solved: names.map(() => false), asked: names.map(() => 0), max: opts.unlimited ? Infinity : opts.length === 'short' ? 4 : 8, idle: 0, history: names.map(() => []), adults: !!opts.adults, rnd, turn: Math.floor(rnd() * names.length), auto: null, round: 0 };
     waStartTurn(s);
     return s;
   },
@@ -28,6 +28,7 @@ GAMES.whoami = {
   },
   apply(s, i, m) {
     if (i !== s.turn && s.phase !== 'answer') return false;
+    s.idle = 0;
     if (s.phase === 'ask' && m.t === 'ask') {
       s.q = tidy(m.text, 100);
       s.answers = s.names.map(() => null);
@@ -38,7 +39,7 @@ GAMES.whoami = {
     if (s.phase === 'ask' && m.t === 'guessNow') { s.q = null; s.answers = s.names.map(() => null); s.phase = 'decide'; countdown(s, 45000); return true; }
     if (s.phase === 'answer' && m.t === 'answer' && i !== s.turn && ['yes', 'no', 'maybe'].includes(m.a) && s.answers[i] == null) {
       s.answers[i] = m.a;
-      if (s.names.every((_, k) => k === s.turn || s.answers[k] != null)) { s.phase = 'decide'; countdown(s, 45000); }
+      if (s.names.every((_, k) => k === s.turn || s.answers[k] != null)) waAnswered(s);
       return true;
     }
     if (s.phase === 'decide' && m.t === 'guess') { waGuess(s, tidy(m.text, 40)); return true; }
@@ -47,26 +48,31 @@ GAMES.whoami = {
   },
   advance(s) {
     s.auto = null;
+    if (s.phase !== 'shown' && ++s.idle >= 3 * s.n) return waOver(s); // (nobody is playing any more)
     if (s.phase === 'ask') waNext(s);
-    else if (s.phase === 'answer') { s.phase = 'decide'; countdown(s, 45000); }
+    else if (s.phase === 'answer') waAnswered(s);
     else if (s.phase === 'decide') waNext(s);
     else if (s.phase === 'shown') waNext(s);
   },
   view(s, me) {
     const name = i => s.names[i], mine = s.turn === me, tally = a => s.names.filter((_, k) => s.answers?.[k] === a).length;
     // Your own word stays hidden until you've got it; the big screen hides everyone's (they're all looking at it).
-    const words = { k: 'list', title: 'Words', items: s.names.map((_, i) => ({ seat: i, text: s.solved[i] || (me >= 0 && i !== me) ? shown(s.words[i]) : i === me ? '???' : '(on your phones)', hl: s.turn === i, tag: s.solved[i] ? 'Got it!' : `${s.asked[i]}/${s.max} asked` })) };
+    const words = { k: 'list', title: 'Words', items: s.names.map((_, i) => ({ seat: i, text: s.solved[i] || (me >= 0 && i !== me) ? shown(s.words[i]) : i === me ? '???' : '(on your phones)', hl: s.turn === i, tag: s.solved[i] ? 'Got it!' : s.max === Infinity ? `${s.asked[i]} asked` : `${s.asked[i]}/${s.max} asked` })) };
     const q = s.q ? `"${clean(s.q, s.adults)}"` : 'asks out loud';
     let stage, ctrl;
+    const answered = head => ({ k: 'tally', head, tone: head && waVerdict(s).tone, items: [['yes', 'Yes', 'yes'], ['no', 'No', 'no'], ['maybe', 'Sort of', 'maybe']].map(([a, label, tone]) => ({ label, tone, n: tally(a), names: s.names.filter((_, k) => s.answers?.[k] === a) })) });
+    // What the player on turn has found out so far.
+    const soFar = () => (s.history[s.turn].length ? [{ k: 'list', title: s.turn === me ? 'What you know so far' : `${name(s.turn)} knows so far`, items: s.history[s.turn].map(h => ({ text: clean(h.q, s.adults), tag: h.a })) }] : []);
     if (s.phase === 'ask') {
-      stage = [{ k: 'prompt', text: `${name(s.turn)}'s turn`, sub: 'Ask a yes-or-no question about your word' }, words];
+      stage = [{ k: 'prompt', text: mine ? 'Ask about your word' : `${name(s.turn)} is up`, sub: 'A yes-or-no question' }, ...soFar(), words];
       ctrl = mine ? { kind: 'write', t: 'ask', label: 'Your question (or say it out loud and tap Ask)', placeholder: 'Am I a person?', max: 100, button: 'Ask', optional: true, alt: { label: 'Guess now', move: { t: 'guessNow' } } } : { kind: 'wait', text: `${name(s.turn)} is asking...` };
     } else if (s.phase === 'answer') {
-      stage = [{ k: 'prompt', text: `${name(s.turn)} ${q}`, sub: `Yes ${tally('yes')} · No ${tally('no')} · Sort of ${tally('maybe')}` }, words];
+      stage = [{ k: 'prompt', text: `${name(s.turn)} ${q}`, sub: 'The answers so far' }, answered(''), words];
       ctrl = me < 0 || mine ? { kind: 'wait', text: 'The others are answering...' } : s.answers[me] != null ? { kind: 'wait', text: 'Answered. Waiting for the others...' }
         : { kind: 'choose', t: 'answer', field: 'a', label: `About "${shown(s.words[s.turn])}"`, options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }, { label: 'Sort of', value: 'maybe' }] };
     } else if (s.phase === 'decide') {
-      stage = [{ k: 'prompt', text: s.q === null ? `${name(s.turn)} goes for it` : `${name(s.turn)} ${q}`, sub: s.q === null ? 'Guessing...' : `Yes ${tally('yes')} · No ${tally('no')} · Sort of ${tally('maybe')}` }, words];
+      stage = s.q === null ? [{ k: 'prompt', text: `${name(s.turn)} goes for it`, sub: 'Guessing...' }, ...soFar(), words]
+        : [{ k: 'prompt', text: `${name(s.turn)} ${q}` }, answered(waVerdict(s).text), words];
       ctrl = mine ? { kind: 'write', t: 'guess', label: 'Guess your word, or pass', placeholder: 'Who or what am I?', max: 40, button: 'Guess', alt: { label: 'Pass', move: { t: 'pass' } } } : { kind: 'wait', text: `${name(s.turn)} is deciding...` };
     } else if (s.phase === 'shown') {
       stage = [{ k: 'big', text: s.lastRight ? `${name(s.turn)} got it!` : 'Not quite!', sub: s.lastRight ? shown(s.words[s.turn]) : `${name(s.turn)} guessed "${clean(s.lastGuess, s.adults)}"` }, words];
@@ -91,6 +97,19 @@ function waStartTurn(s) {
   s.phase = 'ask';
   s.round++;
   countdown(s, 60000);
+}
+// The room's answer in a word: whichever got the most.
+function waVerdict(s) {
+  const n = a => s.answers.filter(x => x === a).length, all = [['yes', 'YES!'], ['no', 'NO!'], ['maybe', 'SORT OF']], top = Math.max(...all.map(([a]) => n(a)));
+  const lead = all.filter(([a]) => n(a) === top);
+  return !top ? { text: 'NO ANSWER', tone: 'maybe' } : lead.length > 1 ? { text: 'SPLIT!', tone: 'maybe' } : { text: lead[0][1], tone: lead[0][0] };
+}
+function waAnswered(s) {
+  const v = waVerdict(s);
+  s.history[s.turn].push({ q: s.q || 'Asked out loud', a: v.text.replace('!', '') });
+  fx(s, 'say', v.text, null, true, { tone: v.tone });
+  s.phase = 'decide';
+  countdown(s, 45000);
 }
 function waGuess(s, text) {
   s.lastGuess = text;

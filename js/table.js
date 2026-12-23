@@ -24,6 +24,7 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     G, seats, // [{ name, kind: 'me' | 'guest' | 'bot', id, away }]
     state: G.start(seats.map(s => s.name), opts),
     paused: false,
+    factor: opts.timer ?? 1, // the room's Timer setting: 0.5, 1, 2, or 0 for no time limit on anyone's move
     speed: opts.speed ?? 1, // multiplies every wait (tests: almost 0)
     isBot: i => seats[i].kind === 'bot',
     act(i, move) {
@@ -39,11 +40,13 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
       v.over = s.over ?? null;
       v.mine = w.includes(i);
       v.fx = (s.fx ?? []).slice(-8);
-      v.timer = s.auto != null && due ? { left: Math.max(0, due - Date.now()), total: s.auto * T.speed } : null;
+      v.timer = s.auto != null && due ? { left: Math.max(0, due - Date.now()), total: length() } : null;
       v.step = `${s.round ?? 0}.${s.phase}.${s.tick ?? 0}`; // changes when the game moves on (the screen resets its inputs)
       return v;
     },
     pump,
+    // The host moves the game on (what the countdown would have done): for rooms with no timer.
+    skip() { if (!T.state.over && T.state.auto != null) { G.advance(T.state); changed(); } },
     react(i, r) {
       const now = Date.now();
       if (!Number.isInteger(r) || r < 0 || r > 40 || now - (T.lastReact[i] ?? 0) < REACT_GAP) return;
@@ -56,12 +59,15 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     resume() { T.paused = false; pump(); },
   };
   function changed() { onChange(T); pump(); }
+  // How long this countdown runs. The Timer setting only changes the ones someone has to act in; a pause to show a
+  // result always ends by itself. 0: no limit.
+  function length() { const s = T.state; return s.auto * T.speed * (G.waiting(s).length ? T.factor : 1); }
   // One timer: a stand-in player's move, or the end of the countdown (kept from when it started).
   function pump() {
     clearTimeout(timer);
     const s = T.state;
     if (T.paused || s.over) return;
-    if (s.auto != null && s.tick !== tick) { tick = s.tick; due = Date.now() + s.auto * T.speed; }
+    if (s.auto != null && s.tick !== tick) { tick = s.tick; due = length() ? Date.now() + length() : 0; }
     if (s.auto == null) { tick = null; due = 0; }
     const b = G.waiting(s).find(T.isBot);
     if (b != null) {
@@ -69,7 +75,7 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
         if (T.paused || !G.waiting(T.state).includes(b)) return pump();
         if (G.apply(T.state, b, G.bot(T.state, b))) changed(); else { console.error('bot move refused', G.id, b); pump(); }
       }, (700 + Math.random() * 900) * T.speed);
-    } else if (s.auto != null) {
+    } else if (s.auto != null && due) {
       timer = setTimeout(() => { if (T.state.auto != null && T.state.tick === tick) { G.advance(T.state); changed(); } else pump(); }, Math.max(0, due - Date.now()));
     }
   }

@@ -44,7 +44,7 @@ async function solo(browser, label, opts) {
   const { page, tap, shot } = P;
   await shot(`${label}-menu.png`);
   await tap('[data-action=play]');
-  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 6);
+  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 8);
   await shot(`${label}-games.png`);
   await tap('[data-game=headsup]');
   check(`${label} On Your Head: categories to pick`, (await page.locator('#catList button').count()) >= 10);

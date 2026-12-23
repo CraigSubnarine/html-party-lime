@@ -7,9 +7,11 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const LIVE = ['headsup', 'imposter', 'whoami', 'picong', 'commess', 'signals'];
-const SOON = [['Bluff', 'Make up fake answers, find the real one'], ['Trivia race', 'Quick-fire general knowledge']];
-const BOARD_WHAT = { headsup: 'Best On Your Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won', commess: 'Games won', signals: 'Games won' };
+const LIVE = ['headsup', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia'];
+const SOON = [];
+const TIMERS = [[0.5, 'Half time'], [1, 'Normal'], [2, 'Double time'], [0, 'No timer']];
+const timerText = t => (t === 1 || t == null ? '' : ` Timer: ${TIMERS.find(x => x[0] === t)?.[1].toLowerCase()}.`);
+const BOARD_WHAT = { headsup: 'Best On Your Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won', commess: 'Games won', signals: 'Games won', bluff: 'Games won', trivia: 'Games won' };
 const testSpeed = window.limeSpeed ?? 1; // (the playtest speeds everything up)
 const testBots = new URLSearchParams(location.search).has('bots'); // (tests: stand-in players in the lobby)
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th');
@@ -122,7 +124,7 @@ function openGames() {
   showScreen('games', true);
 }
 // This game's house rules: the defaults, changed by whatever was ticked last time.
-const gameOpts = (id = app.game) => ({ ...Object.fromEntries((GAMES[id].options ?? []).map(o => [o.id, o.on])), ...(store.get('party-opts', {})[id] ?? {}) });
+const gameOpts = (id = app.game) => ({ timer: 1, ...Object.fromEntries((GAMES[id].options ?? []).map(o => [o.id, o.on])), ...(store.get('party-opts', {})[id] ?? {}) });
 function openSetup(id) {
   if (id) { app.game = id; store.set('party-game', id); }
   const G = GAMES[app.game];
@@ -138,11 +140,19 @@ function openSetup(id) {
     box.checked = gameOpts()[o.id];
     row.append(text('span', '', o.label), box);
     return row;
-  }));
+  }), timerRow());
   for (const el of ['hostBtn', 'hostScreenBtn', 'hostNote']) $(el).hidden = !!G.local;
   $('headsBtn').hidden = $('catList').hidden = !G.local;
   if (G.local) headsCats();
   if (id) showScreen('setup', true);
+}
+function timerRow() {
+  const row = text('label', 'row'), sel = document.createElement('select');
+  sel.dataset.opt = 'timer';
+  for (const [v, label] of TIMERS) { const o = text('option', '', label); o.value = v; sel.append(o); }
+  sel.value = gameOpts().timer;
+  row.append(text('span', '', 'Timer'), sel);
+  return row;
 }
 function openRules(id = app.view?.game ?? app.game) {
   const G = GAMES[id];
@@ -278,7 +288,7 @@ function showLobby(go = true) {
   if (document.activeElement !== $('lobbyNameInput')) $('lobbyNameInput').value = localName;
   $('code').textContent = d.code;
   $('shareBtn').hidden = !host;
-  $('lobbyNote').textContent = `${G.lengths[d.length]}.${d.opts?.adults ? ' Adults pack on.' : ''} ${host ? `Friends open ${location.host}${location.pathname.replace(/index\.html$/, '')} on their phones, tap Join a room and type the code.${app.bigScreen ? ' This screen shows the game for the room.' : ''}` : ''}`;
+  $('lobbyNote').textContent = `${G.lengths[d.length]}.${d.opts?.adults ? ' Adults pack on.' : ''}${d.opts?.unlimited ? ' Unlimited guesses.' : ''}${timerText(d.opts?.timer)} ${host ? `Friends open ${location.host}${location.pathname.replace(/index\.html$/, '')} on their phones, tap Join a room and type the code.${app.bigScreen ? ' This screen shows the game for the room.' : ''}` : ''}`;
   $('seatList').replaceChildren(...d.seats.map((s, k) => {
     const li = document.createElement('li');
     li.append(text('span', 'n', s.name), text('span', 'k', s.id === myId ? (host ? 'You · host' : 'You') : s.host ? 'Host' : s.bot ? 'Stand-in' : s.away ? 'Away' : 'Friend')); // names: text only
@@ -441,6 +451,7 @@ function pause() {
   $('quitBtn').textContent = 'Leave the game';
   $('quitBtn').dataset.armed = '';
   $('pauseNote').textContent = app.mode === 'heads' ? '' : 'The game keeps going while this menu is open.';
+  $('skipBtn').hidden = !(app.mode === 'host' && app.T && app.T.factor === 0);
   showScreen('pause');
 }
 function resume() { showScreen(null); }
@@ -468,6 +479,7 @@ $('ui').addEventListener('click', e => {
   else if (a === 'deal') deal();
   else if (a === 'leave') leaveGame();
   else if (a === 'resume') resume();
+  else if (a === 'skip') { app.T?.skip(); resume(); }
   else if (a === 'quit') { // a second tap to be sure
     if (app.mode === 'heads' || b.dataset.armed) leaveGame();
     else { b.dataset.armed = '1'; b.textContent = app.mode === 'host' ? 'Tap again: this ends the game for everyone' : 'Tap again to leave'; }
@@ -483,7 +495,7 @@ $('codeInput').addEventListener('input', e => { e.target.value = cleanCode(e.tar
 $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') joinGo(); });
 $('optRows').addEventListener('change', e => {
   const all = store.get('party-opts', {});
-  all[app.game] = { ...gameOpts(), [e.target.dataset.opt]: e.target.checked };
+  all[app.game] = { ...gameOpts(), [e.target.dataset.opt]: e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value) };
   store.set('party-opts', all);
   if (GAMES[app.game].local) headsCats();
 });

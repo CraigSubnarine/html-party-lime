@@ -21,6 +21,7 @@ function render(v) {
   if (!v.timer) { timerEnd = 0; $('timer').hidden = true; }
   else if (fresh || v.step !== prev?.step || !timerEnd) { timerEnd = Date.now() + v.timer.left; timerTotal = v.timer.total; $('timer').hidden = false; }
   $('party').classList.toggle('board-game', (v.stage ?? []).some(b => b.k === 'grid')); // (25 words need the room)
+  drawTurn(v);
   drawSecret(v);
   drawStage(v);
   drawCtrl(v);
@@ -42,6 +43,18 @@ function render(v) {
   requestAnimationFrame(tickTimer);
 })();
 
+// Whose turn it is, in big letters above everything.
+function drawTurn(v) {
+  const el = $('turn'), busy = v.players.map((p, k) => (p.waiting ? k : -1)).filter(k => k >= 0);
+  const results = v.ctrl?.buttons?.every(b => b.move.t === 'ready'); // (just a Next button: nobody's turn)
+  el.hidden = !!v.over || !busy.length || !!results;
+  if (el.hidden) return;
+  const mine = v.mine && v.me >= 0;
+  el.className = mine ? 'mine' : '';
+  el.textContent = mine ? (busy.length === 1 ? 'YOUR TURN' : 'YOUR MOVE') : busy.length === 1 ? `${v.players[busy[0]].name}'s turn` : `Waiting for ${busy.length} players`;
+  if (mine && !el.dataset.was) navigator.vibrate?.(80);
+  el.dataset.was = mine ? '1' : '';
+}
 function drawSecret(v) {
   const el = $('secret');
   el.hidden = !v.secret;
@@ -69,6 +82,17 @@ function drawStage(v) {
         ul.append(li);
       }
       d.append(ul);
+      box.append(d);
+    } else if (b.k === 'tally') { // how the room answered: a headline, then a big count for each answer
+      const d = text('div', 'tally'), row = text('div', 'counts');
+      if (b.head) d.append(text('b', `verdict ${b.tone ?? ''}`, b.head));
+      for (const it of b.items) {
+        const c = text('div', `count ${it.tone}${it.n ? '' : ' none'}`);
+        c.append(text('strong', '', String(it.n)), text('span', '', it.label));
+        if (it.names?.length) c.append(text('small', '', it.names.join(', ')));
+        row.append(c);
+      }
+      d.append(row);
       box.append(d);
     } else if (b.k === 'versus') {
       const d = text('div', 'versus');
@@ -264,7 +288,7 @@ function playFx(v) {
   news.forEach((e, k) => setTimeout(() => { if (app.view?.gid === v.gid) (e.k === 'react' ? bubble(e) : callout(e)); }, 450 * k * Math.min(1, testSpeed * 4)));
 }
 function callout(e) {
-  const el = text('div', `callout${e.big ? '' : ' small'}`, e.text);
+  const el = text('div', `callout${e.big ? '' : ' small'}${e.tone ? ` ${e.tone}` : ''}`, e.text);
   document.body.append(el);
   el.animate([{ transform: 'translate(-50%, -50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.8 }, { transform: 'translate(-50%, -70%) scale(1)', opacity: 0 }], { duration: (e.big ? 1700 : 1200) * Math.min(1, testSpeed * 4), easing: 'ease-out' }).onfinish = () => el.remove();
   if (e.big) sfx.big(); else sfx.pop();

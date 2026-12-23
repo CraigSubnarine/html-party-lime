@@ -17,6 +17,7 @@ GAMES.signals = {
   id: 'signals', name: 'Secret Signals', min: 4, max: 10,
   blurb: 'Two teams, one-word clues. Find your words and dodge the trap.',
   lengths: { short: 'One board', standard: 'Best of 3 boards' },
+  options: [{ id: 'unlimited', label: 'Unlimited guesses each turn', on: false }],
   rules: [
     'Two teams, <b>Red</b> and <b>Blue</b>. Each has one <b>signaller</b>, who can see which of the 25 words belong to whom. Everyone else on the team guesses.',
     'On your turn the signaller gives <b>one word</b> as a clue, and a <b>number</b>: how many of your words it points to. The clue can\'t be a word on the board.',
@@ -26,7 +27,7 @@ GAMES.signals = {
   ],
   start(names, opts) {
     const rnd = opts.rnd ?? rand;
-    const s = { names, n: names.length, boards: opts.length === 'short' ? 1 : 3, round: 0, wins: [0, 0], scores: names.map(() => 0), rnd, used: [], first: Math.floor(rnd() * 2), idle: 0, auto: null };
+    const s = { names, n: names.length, boards: opts.length === 'short' ? 1 : 3, round: 0, wins: [0, 0], scores: names.map(() => 0), rnd, unlimited: !!opts.unlimited, tries: 0, used: [], first: Math.floor(rnd() * 2), idle: 0, auto: null };
     sgBoard(s);
     return s;
   },
@@ -39,7 +40,8 @@ GAMES.signals = {
   apply(s, i, m) {
     if (s.phase === 'clue' && m.t === 'clue' && i === sgSignaller(s, s.turn)) {
       const word = tidy(m.text, 24);
-      if (!sgClueOk(s, word)) return false;
+      if (!word) return false;
+      if (!sgClueOk(s, word)) { s.bad = word; s.tries++; return true; } // (said back to them, so they can try another)
       s.clue = { word, n: 0 };
       s.idle = 0;
       s.phase = 'count'; // (same countdown: typing and picking the number share it)
@@ -83,11 +85,11 @@ GAMES.signals = {
       head = `${turn}'s turn`;
       sub = `${giver} is thinking of a clue`;
       if (me === sgSignaller(s, s.turn)) ctrl = s.phase === 'clue'
-        ? { kind: 'write', t: 'clue', label: 'One word that links some of your words (not a word on the board)', placeholder: 'Your clue', max: 24, button: 'Next' }
+        ? { kind: 'write', t: 'clue', label: s.bad ? `"${s.bad}" won't work (${s.tries}). One word, not on the board` : 'One word that links some of your words (not a word on the board)', placeholder: 'Your clue', max: 24, button: 'Next' }
         : { kind: 'choose', t: 'count', field: 'n', label: `"${s.clue.word}": how many words?`, options: Array.from({ length: SG_MAX }, (_, k) => ({ label: String(k + 1), value: k + 1 })) };
     } else if (s.phase === 'guess') {
       head = `${s.clue.word}: ${s.clue.n}`;
-      sub = `${turn} is guessing (${s.clue.n + 1 - s.opened} left)`;
+      sub = s.unlimited ? `${turn} is guessing` : `${turn} is guessing (${s.clue.n + 1 - s.opened} left)`;
       if (mine) ctrl = s.opened > 0 ? { kind: 'buttons', buttons: [{ label: 'Stop guessing', move: { t: 'stop' } }] } : { kind: 'wait', still: true, text: 'Tap a word, then tap it again to open it' };
     } else {
       head = `${SG_TEAMS[s.winner]} wins the board!`;
@@ -137,6 +139,7 @@ function sgBoard(s) {
 function sgTurn(s) {
   s.phase = 'clue';
   s.clue = null;
+  s.bad = null;
   s.pick = null;
   s.opened = 0;
   countdown(s, 120000);
@@ -154,8 +157,9 @@ function sgOpen(s, i) {
   const k = s.key[i];
   if (k === 'x') { fx(s, 'trap', 'The trap!', null, true); return sgWin(s, 1 - s.turn, `${SG_TEAMS[s.turn]} opened the trap.`); }
   for (const t of [s.turn, 1 - s.turn]) if (s.key.every((c, j) => c !== t || s.open[j])) return sgWin(s, t, `${SG_TEAMS[t]} found all their words.`);
-  if (k !== s.turn) { fx(s, 'say', k === 'n' ? 'Nobody\'s word' : `That's ${SG_TEAMS[k]}'s!`); return sgPass(s); }
-  if (s.opened > s.clue.n) return sgPass(s);
+  if (k !== s.turn) { fx(s, 'say', k === 'n' ? 'No one\'s word!' : `${SG_TEAMS[k]}'s word!`, null, true, { tone: 'no' }); return sgPass(s); }
+  fx(s, 'say', 'Correct!', null, true, { tone: 'yes' });
+  if (!s.unlimited && s.opened > s.clue.n) return sgPass(s);
   countdown(s, 90000);
 }
 function sgWin(s, team, why) {

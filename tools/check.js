@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess', 'signals']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -27,7 +27,7 @@ check('content: every category has words, every word list is clean of repeats', 
 // Craig (2026-12-21): plain English, no Trini slang or local references, except the opt-in Trinidad & Tobago category.
 const LOCAL = /\b(trini\w*|trinidad|tobago|tanty|steups|fete|lime|liming|maxi|soca|doubles|pelau|roti|callaloo|j'ouvert|carnival|panorama|moko|jumbie|picong|commess|mamaguy|yuh|doh|wha|wine|wining|maracas|aloo|pastelle|sorrel|soucouyant|douen|papa bois|anansi|calypso|kaiso|parang|bacchanal|tabanca|ibis|savannah|lara|machel|sparrow|kitchener|steelpan|panman)\b/i;
 const texts = [...CATEGORIES.filter(c => c.id !== 'trinidad').flatMap(c => [c.name, ...c.words]), ...WHOAMI, ...WHOAMI_ADULTS, ...PROMPTS, ...PROMPTS_ADULTS, ...COMMESS_STARTS, ...COMMESS_STARTS_ADULTS,
-  ...PC_SAMPLES, ...CM_GUESSES, ...SG_WORDS, ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
+  ...PC_SAMPLES, ...CM_GUESSES, ...SG_WORDS, ...BLUFFS.flat(), ...TRIVIA.flat(), ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
 check('content: plain English (Trinidad & Tobago only in its own category)', !texts.some(t => LOCAL.test(t)), texts.filter(t => LOCAL.test(t)).slice(0, 5).join(' | '));
 check('content: enough prompts for a full Punchline game of 10', PROMPTS.length >= 10 * 2 + 1 && new Set(PROMPTS).size === PROMPTS.length);
 
@@ -44,7 +44,7 @@ const secretsLeak = T => {
   }
   return null;
 };
-for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals']) for (const n of g === 'signals' ? [4, 5, 8, 10] : [3, 5, 8, 10]) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia']) for (const n of g === 'signals' ? [4, 5, 8, 10] : [3, 5, 8, 10]) {
   let err = null, leak = null, moves = 0;
   const won = Array(n).fill(0);
   for (let m = 0; m < N && !err; m++) {
@@ -61,7 +61,7 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals']) for (con
   check(`${g} with ${n}: secrets stay secret`, !leak, leak ?? '');
 }
 // The countdowns: nobody does anything and every game still ends.
-for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals']) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia']) {
   const T = createTable(g, ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(5), length: 'short' });
   let k = 0;
   while (!T.state.over && k++ < 500) { if (T.state.auto == null) break; T.G.advance(T.state); }
@@ -72,11 +72,43 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals']) {
   check('signals: enough words, no repeats', SG_WORDS.length >= 25 * 3 && new Set(SG_WORDS).size === SG_WORDS.length);
   const T = createTable('signals', ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(3), length: 'short' });
   const s = T.state, t = s.turn, giver = sgSignaller(s, t), guesser = sgGuessers(s, t)[0];
-  check('signals: a clue is one word and not on the board', !T.act(giver, { t: 'clue', text: s.words[0] }) && !T.act(giver, { t: 'clue', text: 'two words' }) && !T.act(guesser, { t: 'clue', text: 'Zzz' }) && T.act(giver, { t: 'clue', text: 'Zzz' }) && T.act(giver, { t: 'count', n: 2 }));
+  check('signals: a clue is one word and not on the board', T.act(giver, { t: 'clue', text: s.words[0] }) && s.phase === 'clue' && T.act(giver, { t: 'clue', text: 'two words' }) && s.phase === 'clue' && !T.act(guesser, { t: 'clue', text: 'Zzz' }) && T.act(giver, { t: 'clue', text: 'Zzz' }) && T.act(giver, { t: 'count', n: 2 }));
   const own = s.key.indexOf(t), trap = s.key.indexOf('x');
   check('signals: the first tap suggests, the second opens', T.act(guesser, { t: 'tap', i: own }) && !s.open[own] && T.act(guesser, { t: 'tap', i: own }) && s.open[own] && s.turn === t);
   T.act(guesser, { t: 'tap', i: trap }); T.act(guesser, { t: 'tap', i: trap });
   check('signals: the trap loses the board', s.phase === 'end' && s.winner === 1 - t);
+}
+// ---------- Bluff, Trivia, unlimited play and the Timer setting by hand ----------
+{
+  const bots = n => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, kind: 'bot' }));
+  check('content: trivia lines are a question and four different answers', TRIVIA.every(l => l.length === 5 && new Set(l).size === 5) && new Set(TRIVIA.map(l => l[0])).size === TRIVIA.length && TRIVIA.length >= 15);
+  check('content: every bluff has one gap and an answer', BLUFFS.length >= 8 && BLUFFS.every(([f, a]) => f.split('___').length === 2 && a));
+  let T = createTable('bluff', bots(3), { rnd: seeded(2) }), s = T.state;
+  check('bluff: the truth is refused as a bluff', T.act(0, { t: 'fake', text: shown(s.truth) }) && s.fakes[0] == null && s.tooTrue[0] === 1);
+  for (const i of [0, 1]) T.act(i, { t: 'fake', text: 'same thing' });
+  T.act(2, { t: 'fake', text: 'other' });
+  const real = s.options.findIndex(o => !o.by.length), both = s.options.findIndex(o => o.by.length === 2);
+  check('bluff: you cannot pick your own', s.options.length === 3 && !T.act(0, { t: 'pick', i: both }));
+  T.act(0, { t: 'pick', i: real }); T.act(1, { t: 'pick', i: real }); T.act(2, { t: 'pick', i: both });
+  check('bluff: 1000 for the truth, 500 for each player fooled', s.scores.join() === '1500,1500,0', s.scores.join());
+  T = createTable('trivia', bots(3), { rnd: seeded(2) }); s = T.state;
+  T.act(1, { t: 'pick', i: s.right }); T.act(0, { t: 'pick', i: s.right }); T.act(2, { t: 'pick', i: (s.right + 1) % 4 });
+  check('trivia: the faster right answer scores more', s.scores.join() === '900,1000,0', s.scores.join());
+  T = createTable('whoami', bots(3), { rnd: seeded(4), unlimited: true, length: 'short' }); s = T.state;
+  for (let k = 0; k < 120; k++) { const i = s.turn; T.act(i, { t: 'ask', text: 'Am I?' }); for (const j of T.G.waiting(s)) T.act(j, { t: 'answer', a: 'no' }); T.act(i, { t: 'pass' }); }
+  check('who am i: unlimited never runs out of questions', !s.over && s.history[s.turn].length >= 30);
+  T = createTable('signals', bots(4), { rnd: seeded(3) }); s = T.state;
+  const giver = sgSignaller(s, s.turn);
+  check('signals: a board word as a clue is said back, not stuck', T.act(giver, { t: 'clue', text: s.words[0] }) && s.phase === 'clue' && T.view(giver).ctrl.label.includes(s.words[0]));
+  T = createTable('imposter', bots(3), { rnd: seeded(1), timer: 0 });
+  T.pump();
+  check('timer: off means no countdown on a turn', T.view(0).timer == null);
+  const turn = T.state.turn; T.skip();
+  check('timer: the host can skip', T.state.turn !== turn);
+  T.stop();
+  T = createTable('imposter', bots(3), { rnd: seeded(1), timer: 2, speed: 1 }); T.seats.forEach(x => { x.kind = 'me'; }); T.pump();
+  check('timer: double time doubles it', T.view(0).timer?.total === 90000, JSON.stringify(T.view(0).timer));
+  T.stop();
 }
 // ---------- Broken Telephone by hand ----------
 {

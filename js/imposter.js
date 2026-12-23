@@ -70,6 +70,7 @@ GAMES.imposter = {
     } else {
       stage = [
         { k: 'big', text: word, sub: `${name(s.imp)} was the imposter. ${s.outcome}` },
+        { k: 'tally', items: s.names.map((n, k) => ({ label: n, tone: k === s.imp ? 'no' : 'plain', n: s.votes.filter(v => v === k).length })).filter(x => x.n) },
         { k: 'list', title: 'Votes', items: s.names.map((_, i) => ({ seat: i, text: s.votes[i] == null ? 'No vote' : `voted ${name(s.votes[i])}`, tag: s.gain[i] ? `+${s.gain[i]}` : '' })) },
       ];
       ctrl = me < 0 ? null : s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next round', move: { t: 'ready' }, primary: true }] };

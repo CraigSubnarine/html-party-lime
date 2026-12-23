@@ -57,7 +57,8 @@ async function headsStart() {
     if (n > 0) { $('hCount').textContent = String(n--); sfx.tick(); heads.timer = setTimeout(count, 900 * testSpeed); return; }
     $('hCount').hidden = true;
     heads.playing = true;
-    heads.end = Date.now() + (app.length === 'short' ? 60000 : 90000) * testSpeed;
+    heads.factor = gameOpts('headsup').timer;
+    heads.end = heads.factor ? Date.now() + (app.length === 'short' ? 60000 : 90000) * heads.factor * testSpeed : Infinity; // (no timer: till you tap Stop)
     $('hHint').textContent = heads.motion ? 'Tilt down: got it · Tilt up: pass' : 'Tap right: got it · Tap left: pass';
     headsShow();
     headsTick();
@@ -73,7 +74,7 @@ function headsShow() {
 function headsTick() {
   if (!heads.playing) return;
   const left = Math.max(0, heads.end - Date.now());
-  $('hTime').textContent = `${Math.ceil(left / 1000)}`;
+  $('hTime').textContent = left === Infinity ? '' : `${Math.ceil(left / 1000)}`;
   if (left <= 0) return headsDone();
   if (left < 5000 && Math.ceil(left / 1000) !== heads.lastS) { heads.lastS = Math.ceil(left / 1000); sfx.tick(); }
   heads.timer = setTimeout(headsTick, 200);
@@ -94,7 +95,7 @@ function headsDone() {
   heads.playing = false;
   clearTimeout(heads.timer);
   $('heads').className = 'done';
-  $('hWord').textContent = "TIME'S UP!";
+  $('hWord').textContent = heads.factor ? "TIME'S UP!" : 'FINISHED!';
   sfx.win();
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
   setTimeout(headsResults, 1300 * testSpeed);
@@ -102,20 +103,21 @@ function headsDone() {
 function headsResults() {
   if (app.mode !== 'heads') return;
   const best = Math.max(save[`hb_${heads.cat}`] || 0, heads.score), newBest = heads.score > (save[`hb_${heads.cat}`] || 0) && heads.score > 0;
-  save[`hb_${heads.cat}`] = best;
-  save.heads = Math.max(save.heads || 0, heads.score);
+  // Bests count only with the normal time or less, so the leaderboard stays fair.
+  const counts = heads.factor > 0 && heads.factor <= 1;
+  if (counts) { save[`hb_${heads.cat}`] = best; save.heads = Math.max(save.heads || 0, heads.score); }
   store.set('party-save', save);
   $('overTitle').textContent = `${heads.score} GOT!`;
   const t = $('overTable');
   t.replaceChildren(...heads.log.map(l => { const tr = document.createElement('tr'); tr.append(text('td', '', l.word), text('td', '', l.right ? '✓' : 'pass')); if (l.right) tr.className = 'me'; return tr; }));
-  $('overNote').textContent = `${heads.catName}${newBest ? ' · New best!' : ` · Best ${best}`}`;
+  $('overNote').textContent = counts ? `${heads.catName}${newBest ? ' · New best!' : ` · Best ${best}`}` : `${heads.catName} · Extra time: doesn't count for your best`;
   $('overWins').textContent = '';
   $('overRank').textContent = '';
   $('againBtn').hidden = false;
   $('otherCatBtn').hidden = false;
   $('overWait').hidden = true;
   $('overMenu').textContent = 'Main menu';
-  if (newBest) confetti();
+  if (newBest && counts) confetti();
   showScreen('over');
   if (account.user && save.heads > (save.posted_headsup || 0)) { save.posted_headsup = save.heads; store.set('party-save', save); account.post(save.heads, 'headsup'); }
 }

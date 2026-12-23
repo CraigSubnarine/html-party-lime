@@ -236,6 +236,23 @@
   .grid .cell.pick { outline: 3px solid #ffd84a; outline-offset: 1px; }
   .bigscreen .grid { max-width: 900px; gap: 8px; }
   .bigscreen .grid .cell { min-height: 11vh; font-size: clamp(1rem, 2vw, 1.7rem); }
+  /* Whose turn it is. */
+  #turn { flex: none; margin: 4px 0 0; padding: 6px 10px; border-radius: 12px; background: #ffffff14; text-align: center; font: 1.15rem "Lilita One", sans-serif; letter-spacing: .03em; }
+  #turn.mine { background: var(--gold); color: #2a1600; font-size: 1.5rem; animation: myturn 1s ease-in-out infinite alternate; }
+  @keyframes myturn { from { box-shadow: 0 0 4px var(--gold); } to { box-shadow: 0 0 22px var(--gold); } }
+  @media (prefers-reduced-motion: reduce) { #turn.mine { animation: none; } }
+  .bigscreen #turn { font-size: 2.2rem; }
+  /* How the room answered. */
+  .tally { text-align: center; }
+  .tally .verdict { display: block; font: clamp(2rem, 11vw, 3.4rem)/1.15 "Lilita One", sans-serif; margin-bottom: 6px; }
+  .tally .counts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .tally .count { flex: 1 1 86px; max-width: 220px; padding: 6px; border-radius: 14px; color: #fff; display: flex; flex-direction: column; }
+  .tally .count strong { font: 2rem/1.1 "Lilita One", sans-serif; } .tally .count span { font-weight: 800; } .tally .count small { overflow-wrap: anywhere; }
+  .tally .count.none { opacity: .35; }
+  .count.yes { background: #1f8a4c; } .count.no { background: #c8323c; } .count.maybe { background: #b7791f; } .count.plain { background: #4a3490; }
+  .verdict.yes, .callout.yes { color: #5dffa0; } .verdict.no, .callout.no { color: #ff7a86; } .verdict.maybe, .callout.maybe { color: #ffc45a; }
+  .answer.win { transform: scale(1.03); box-shadow: 0 0 0 3px var(--gold), 0 0 24px rgb(255 216 74 / .6); }
+  #optRows .row select { font: inherit; font-size: 16px; min-height: 44px; color: var(--text); background: #120826; border: 2px solid var(--line); border-radius: 12px; padding: 0 8px; }
 </style>
 </head>
 <body>
@@ -249,6 +266,7 @@
     <div id="reacts" hidden></div>
   </div>
   <div id="timer" hidden><i></i></div>
+  <p id="turn" hidden></p>
   <p id="joinHint">Join on your phone: <span id="joinUrl"></span> · code <b id="joinCode"></b></p>
   <div id="body">
     <div id="secret" class="secret" hidden></div>
@@ -330,6 +348,7 @@
     <button class="primary" data-action="resume">Back to the game</button>
     <button data-action="rules">How to play</button>
     <button data-action="settings">Settings</button>
+    <button data-action="skip" id="skipBtn" hidden>Skip: move the game on</button>
     <button data-action="quit" id="quitBtn">Leave the game</button>
   </section>
 
@@ -396,6 +415,8 @@
 <script src="js/picong.js"></script>
 <script src="js/commess.js"></script>
 <script src="js/signals.js"></script>
+<script src="js/bluff.js"></script>
+<script src="js/trivia.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/view.js"></script>
