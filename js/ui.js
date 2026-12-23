@@ -190,7 +190,7 @@ async function startHost(bigScreen) {
   try {
     app.room = await hostRoom(code, myId, myName(), {
       join: guestJoins, sync: guestSync,
-      move: (id, m) => { const k = app.seats.findIndex(s => s.id === id); if (k >= 0 && app.T) { if (m?.t === 'react') app.T.react(k, m.r); else app.T.act(k, m); } },
+      move: (id, m) => { const k = app.seats.findIndex(s => s.id === id); if (m?.t === 'name') return renameSeat(k, m.name); if (k >= 0 && app.T) { if (m?.t === 'react') app.T.react(k, m.r); else app.T.act(k, m); } },
       gone: guestGone, back: id => { const s = app.seats.find(x => x.id === id); if (s) { s.away = false; seatsChanged(); } },
     });
   } catch (e) { banner(e.message, 'OK'); return; } finally { btn.disabled = false; btn.textContent = was; }
@@ -250,11 +250,32 @@ function backToRoom() {
   showLobby();
 }
 const currentScreen = () => [...document.querySelectorAll('.screen')].find(s => !s.hidden)?.id;
+// A player who isn't signed in picks their name in the lobby. Names can change between games, not during one.
+const cleanName = t => String(t ?? '').trim().replace(/\s+/g, ' ').slice(0, 16).trim();
+function renameSeat(k, raw) { // (the host's side)
+  const name = cleanName(raw), seat = app.seats[k];
+  if (!seat || !name || app.playing || seat.name === name) return;
+  seat.name = name;
+  seatsChanged();
+}
+let nameWait = null;
+function setMyName(raw) {
+  clearTimeout(nameWait);
+  const name = cleanName(raw);
+  if (!name || name === localName) return;
+  localName = name;
+  store.set('party-name', name);
+  $('nameInput').value = name;
+  if (app.mode === 'host') renameSeat(app.seats.findIndex(s => s.kind === 'me'), name);
+  else if (app.mode === 'guest') app.room.move({ t: 'name', name });
+}
 function showLobby(go = true) {
   const host = app.mode === 'host', d = host ? lobbyData() : app.lobby;
   if (!d) return;
   const G = GAMES[d.game], short = Math.max(0, G.min - d.seats.length);
   $('lobbyName').textContent = G.name.toUpperCase();
+  $('lobbyNameRow').hidden = !!account.user || d.playing || (host && !!app.bigScreen);
+  if (document.activeElement !== $('lobbyNameInput')) $('lobbyNameInput').value = localName;
   $('code').textContent = d.code;
   $('shareBtn').hidden = !host;
   $('lobbyNote').textContent = `${G.lengths[d.length]}.${d.opts?.adults ? ' Adults pack on.' : ''} ${host ? `Friends open ${location.host}${location.pathname.replace(/index\.html$/, '')} on their phones, tap Join a room and type the code.${app.bigScreen ? ' This screen shows the game for the room.' : ''}` : ''}`;
@@ -373,6 +394,7 @@ const account = createArcade('html-party-lime', acct => {
   for (const el of document.querySelectorAll('.acct')) el.hidden = !inn;
   for (const el of document.querySelectorAll('.acctName')) el.textContent = acct.name ?? ''; // player input: text only
   $('nameRow').hidden = $('nameInput').hidden = inn;
+  if (inn) $('lobbyNameRow').hidden = true;
   $('nameNote').textContent = inn ? 'In rooms you use your leaderboard name.' : 'Shown to the others in a room.';
   if (inn && syncedFor !== acct.user.id) { syncedFor = acct.user.id; syncSave(); }
 });
@@ -466,6 +488,9 @@ $('optRows').addEventListener('change', e => {
   if (GAMES[app.game].local) headsCats();
 });
 $('acctNameInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveName(); });
+$('lobbyNameInput').addEventListener('input', e => { clearTimeout(nameWait); nameWait = setTimeout(() => setMyName(e.target.value), 500); });
+$('lobbyNameInput').addEventListener('change', e => { setMyName(e.target.value); e.target.value = localName; });
+$('lobbyNameInput').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 $('nameInput').addEventListener('change', e => {
   const n = e.target.value.trim().replace(/\s+/g, ' ').slice(0, 16);
   if (n) { localName = n; store.set('party-name', n); }
