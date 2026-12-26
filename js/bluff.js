@@ -77,7 +77,7 @@ GAMES.bluff = {
       if (me >= 0) ctrl = s.fakes[me] != null ? { kind: 'wait', text: 'Sent. Waiting for the others...' }
         : { kind: 'write', t: 'fake', label: s.tooTrue[me] ? `That's the real answer! Make up a different one (${s.tooTrue[me]})` : 'Your made-up answer', placeholder: 'Sounds true...', max: 40, button: 'Send' };
     } else if (s.phase === 'pick') {
-      stage = [{ ...fact, sub: 'Which one is true?' }, { k: 'list', items: s.options.map(o => ({ text: o.text })) }];
+      stage = [{ ...fact, sub: 'Which one is true?' }, ...(me >= 0 && s.picks[me] == null ? [] : [{ k: 'list', items: s.options.map(o => ({ text: o.text })) }])];
       if (me >= 0) ctrl = s.picks[me] != null ? { kind: 'wait', text: 'Picked. Waiting for the others...' }
         : { kind: 'choose', t: 'pick', field: 'i', label: 'Pick the truth', options: s.options.map((o, k) => ({ label: o.text, value: k, by: o.by })).filter(o => !o.by.includes(me)).map(({ label, value }) => ({ label, value })) };
     } else {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1d0f3a">
 <title>Game Night</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -274,10 +274,28 @@
   .verdict.yes, .callout.yes { color: #5dffa0; } .verdict.no, .callout.no { color: #ff7a86; } .verdict.maybe, .callout.maybe { color: #ffc45a; }
   .answer.win { transform: scale(1.03); box-shadow: 0 0 0 3px var(--gold), 0 0 24px rgb(255 216 74 / .6); }
   #optRows .row select { font: inherit; font-size: 16px; min-height: 44px; color: var(--text); background: #120826; border: 2px solid var(--line); border-radius: 12px; padding: 0 8px; }
-  /* A full room: smaller name chips, so they fit. */
-  #players.many { gap: 4px; padding-top: 4px; }
-  #players.many .pchip { font-size: .8rem; padding-top: 2px; padding-bottom: 2px; }
-  #players.many .pchip .av { width: 22px; height: 22px; font-size: .6rem; }
+  /* The game screen is as tall as what you can see (not what's behind the keyboard). */
+  #party { bottom: auto; height: var(--vh, 100%); }
+  /* A full room: names in three small columns, so they take two rows rather than three or five. */
+  #party:not(.bigscreen) #players.many { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-top: 4px; }
+  #players.many .pchip { max-width: none; font-size: .74rem; gap: 4px; padding: 2px 6px 2px 3px; min-width: 0; }
+  #players.many .pchip .av { width: 20px; height: 20px; font-size: .56rem; }
+  #players.many .pchip .nm { flex: 1; min-width: 0; }
+  #players.many .pchip .tg { font-size: .64rem; }
+  /* Long lists of answers or names go in two columns, and scroll if they still don't fit. */
+  #ctrl .opts.many { grid-template-columns: 1fr 1fr; max-height: calc(var(--vh, 100dvh) * .42); overflow-y: auto; }
+  #ctrl .opts.many button { min-height: 48px; font-size: .95rem; }
+  /* While the keyboard is up, only what you need to answer stays: the names and the turn bar make way. */
+  #party.typing #players, #party.typing #turn { display: none !important; }
+  #party.typing #body { gap: 4px; padding: 2px 0 4px; }
+  #party.typing #ctrl .label { font-size: .85rem; }
+  #party.typing #ctrl { gap: 4px; padding-top: 0; }
+  #party.typing .page .art { width: min(100%, calc(var(--vh, 100dvh) - 190px)); }
+  #party.typing .page.small .art { width: 90px; }
+  #party.typing .tally .verdict { font-size: 1.6rem; margin-bottom: 2px; }
+  #party.typing .tally .count { padding: 2px; }
+  #party.typing .tally .count strong { font-size: 1.2rem; }
+  #party.typing .tally .count small { display: none; }
 </style>
 </head>
 <body>

@@ -27,6 +27,7 @@ function render(v) {
   drawSecret(v);
   drawStage(v);
   drawCtrl(v);
+  fitScreen(); // (a box that was removed with the keyboard up sends no event)
   drawPlayers(v);
   $('status').textContent = v.status ?? '';
   playFx(v);
@@ -46,6 +47,17 @@ function render(v) {
   requestAnimationFrame(tickTimer);
 })();
 
+// The keyboard: keep the game screen to what can be seen, and clear the extras while someone is typing.
+function fitScreen() {
+  const vv = window.visualViewport, el = $('party');
+  el.style.setProperty('--vh', `${Math.round(vv?.height ?? innerHeight)}px`);
+  el.style.top = `${Math.max(0, vv?.offsetTop ?? 0)}px`;
+  el.classList.toggle('typing', !!document.activeElement?.matches('#ctrl input:not([type=color])') && matchMedia('(pointer: coarse)').matches);
+}
+for (const ev of ['resize', 'scroll']) window.visualViewport?.addEventListener(ev, fitScreen);
+for (const ev of ['focusin', 'focusout']) document.addEventListener(ev, () => setTimeout(fitScreen));
+addEventListener('resize', fitScreen);
+fitScreen();
 // Whose turn it is, in big letters above everything.
 function drawTurn(v) {
   const el = $('turn'), busy = v.players.map((p, k) => (p.waiting ? k : -1)).filter(k => k >= 0);
@@ -168,7 +180,7 @@ function drawCtrl(v) {
     return;
   }
   if (c.kind === 'choose') {
-    const opts = text('div', `opts${c.options.length <= 4 && c.options.every(o => o.label.length <= 14) ? ' two' : ''}`);
+    const opts = text('div', `opts${c.options.length <= 4 && c.options.every(o => o.label.length <= 14) ? ' two' : c.options.length > 4 ? ' many' : ''}`);
     for (const o of c.options) {
       const b = text('button', '', o.label);
       b.addEventListener('click', () => { for (const x of opts.children) x.disabled = true; b.classList.add('picked'); sfx.send(); send({ t: c.t, [c.field]: o.value }); });
