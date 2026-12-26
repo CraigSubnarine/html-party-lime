@@ -92,9 +92,15 @@
     padding: 8px; border-radius: 16px; background: var(--panel); border: 2px solid var(--line); box-shadow: 0 8px 24px #000a; }
   #reacts button { min-height: 44px; padding: 0; font-size: 1.35rem; }
   #reacts button.ph { grid-column: span 3; font-size: .88rem; }
-  #timer { flex: none; height: 8px; margin: 8px 0 2px; border-radius: 4px; background: #ffffff1a; overflow: hidden; }
+  /* The countdown: a bar and the seconds left. */
+  #timer { flex: none; display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
+  #timer[hidden] { display: none; }
+  #timer span { flex: 1; height: 8px; border-radius: 4px; background: #ffffff1a; overflow: hidden; }
   #timer i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--pink), var(--gold)); transform-origin: left; }
+  #timer b { min-width: 2.6em; text-align: right; font: 1.25rem/1 "Lilita One", sans-serif; font-variant-numeric: tabular-nums; }
   #timer.low i { background: var(--red); }
+  #timer.low b { color: var(--red); }
+  .bigscreen #timer b { font-size: 2.4rem; }
   #body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 6px 0 10px; }
   .secret { flex: none; padding: 10px 14px; border-radius: 18px; background: linear-gradient(135deg, #3a1f7a, #5a2a8a); border: 2px solid var(--lime); text-align: center; box-shadow: 0 6px 18px #0007; }
   .secret.bad { border-color: var(--red); background: linear-gradient(135deg, #5a1030, #7a1a3a); }
@@ -150,7 +156,12 @@
   .page .art { width: min(100%, 360px, 50vh); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; box-shadow: 0 6px 16px #0008; }
   .page.small .words { font-size: 1.1rem; padding: 8px 14px; }
   .page.small .art { width: min(38%, 150px); }
-  #ctrl .pad { align-self: center; width: min(100%, max(190px, calc(100dvh - 430px))); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; touch-action: none; box-shadow: 0 6px 16px #0008; }
+  /* Drawing: the prompt keeps its full height, the pad takes exactly the room that's left, and the names make way. */
+  #party.drawing #body { flex: 0 1 auto; max-height: 30%; padding-bottom: 4px; }
+  #party.drawing #ctrl { flex: 1; min-height: 0; gap: 6px; }
+  #party.drawing #players { display: none; }
+  #ctrl .padbox { flex: 1; min-height: 160px; container-type: size; display: flex; align-items: center; justify-content: center; }
+  #ctrl .pad { width: min(100cqw, 100cqh); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; touch-action: none; box-shadow: 0 6px 16px #0008; }
   #ctrl .tools { display: flex; flex-direction: column; gap: 4px; }
   #ctrl .tools .row { display: grid; gap: 4px; }
   #ctrl .tools .kit { grid-template-columns: repeat(6, 1fr); }
@@ -263,6 +274,10 @@
   .verdict.yes, .callout.yes { color: #5dffa0; } .verdict.no, .callout.no { color: #ff7a86; } .verdict.maybe, .callout.maybe { color: #ffc45a; }
   .answer.win { transform: scale(1.03); box-shadow: 0 0 0 3px var(--gold), 0 0 24px rgb(255 216 74 / .6); }
   #optRows .row select { font: inherit; font-size: 16px; min-height: 44px; color: var(--text); background: #120826; border: 2px solid var(--line); border-radius: 12px; padding: 0 8px; }
+  /* A full room: smaller name chips, so they fit. */
+  #players.many { gap: 4px; padding-top: 4px; }
+  #players.many .pchip { font-size: .8rem; padding-top: 2px; padding-bottom: 2px; }
+  #players.many .pchip .av { width: 22px; height: 22px; font-size: .6rem; }
 </style>
 </head>
 <body>
@@ -275,7 +290,7 @@
     <button id="reactBtn" aria-label="Send a reaction" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></svg></button>
     <div id="reacts" hidden></div>
   </div>
-  <div id="timer" hidden><i></i></div>
+  <div id="timer" hidden><span><i></i></span><b></b></div>
   <p id="turn" hidden></p>
   <p id="joinHint">Join on your phone: <span id="joinUrl"></span> · code <b id="joinCode"></b></p>
   <div id="body">

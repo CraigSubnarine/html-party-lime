@@ -21,6 +21,8 @@ function render(v) {
   if (!v.timer) { timerEnd = 0; $('timer').hidden = true; }
   else if (fresh || v.step !== prev?.step || !timerEnd) { timerEnd = Date.now() + v.timer.left; timerTotal = v.timer.total; $('timer').hidden = false; }
   $('party').classList.toggle('board-game', (v.stage ?? []).some(b => b.k === 'grid')); // (25 words need the room)
+  $('party').classList.toggle('drawing', v.ctrl?.kind === 'draw');
+  $('players').classList.toggle('many', v.players.length > 5);
   drawTurn(v);
   drawSecret(v);
   drawStage(v);
@@ -34,8 +36,9 @@ function render(v) {
 (function tickTimer() {
   if (timerEnd) {
     const left = Math.max(0, timerEnd - Date.now()), frac = timerTotal ? left / timerTotal : 0;
-    $('timer').firstChild.style.transform = `scaleX(${frac})`;
+    $('timer').querySelector('i').style.transform = `scaleX(${frac})`;
     $('timer').classList.toggle('low', left < 5000);
+    $('timer').lastChild.textContent = `${Math.ceil(left / 1000)}s`;
     const s = Math.ceil(left / 1000);
     if (left > 0 && left < 5000 && s !== lastTick && app.view?.mine) { lastTick = s; sfx.tick(); }
     if (left < 1500 && app.autoSend) { const f = app.autoSend; app.autoSend = null; f(); }
@@ -226,7 +229,7 @@ function drawPad(box, c) {
   pad.className = 'pad';
   pad.setAttribute('aria-label', 'Drawing pad');
   const scale = () => pad.width / CM_W, redraw = () => paint(pad.getContext('2d'), strokes, scale(), pen.back);
-  const fit = () => { pad.width = pad.height = Math.round(pad.clientWidth * (devicePixelRatio || 1)); redraw(); };
+  const fit = () => { if (!pad.clientWidth) return; pad.width = pad.height = Math.round(pad.clientWidth * (devicePixelRatio || 1)); redraw(); };
   const at = e => { const r = pad.getBoundingClientRect(); return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * CM_W), Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * CM_W)]; };
   const count = () => strokes.reduce((a, st) => a + (typeof st[2] === 'string' ? 2 : (st.length - 2) / 2), 0);
   const full = () => { note.textContent = points >= CM_MAX ? 'This page is full!' : ''; return points >= CM_MAX; };
@@ -321,7 +324,9 @@ function drawPad(box, c) {
   done.disabled = true;
   done.addEventListener('click', submit);
   if (c.auto) app.autoSend = submit;
-  box.append(pad, tools, note, done);
+  const padbox = text('div', 'padbox');
+  padbox.append(pad);
+  box.append(padbox, tools, note, done);
   new ResizeObserver(fit).observe(pad); // (also the first fit)
 }
 
