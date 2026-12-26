@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia-questions', 'trivia']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -83,6 +83,9 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 
   const bots = n => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, kind: 'bot' }));
   check('content: trivia lines are a question and four different answers', TRIVIA.every(l => l.length === 5 && new Set(l).size === 5) && new Set(TRIVIA.map(l => l[0])).size === TRIVIA.length && TRIVIA.length >= 15);
   check('content: every bluff has one gap and an answer', BLUFFS.length >= 8 && BLUFFS.every(([f, a]) => f.split('___').length === 2 && a));
+  check('content: a big trivia pool', TRIVIA.length >= 500, String(TRIVIA.length));
+  const first = createTable('trivia', bots(3), { rnd: seeded(7) }).state.used, next = createTable('trivia', bots(3), { rnd: seeded(7), seen: first }).state.used;
+  check('trivia: recent questions are not repeated', first.length === 15 && new Set(first).size === 15 && !next.some(q => first.includes(q)));
   let T = createTable('bluff', bots(3), { rnd: seeded(2) }), s = T.state;
   check('bluff: the truth is refused as a bluff', T.act(0, { t: 'fake', text: shown(s.truth) }) && s.fakes[0] == null && s.tooTrue[0] === 1);
   for (const i of [0, 1]) T.act(i, { t: 'fake', text: 'same thing' });
@@ -95,6 +98,8 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 
   T.act(1, { t: 'pick', i: s.right }); T.act(0, { t: 'pick', i: s.right }); T.act(2, { t: 'pick', i: (s.right + 1) % 4 });
   check('trivia: the faster right answer scores more', s.scores.join() === '900,1000,0', s.scores.join());
   T = createTable('whoami', bots(3), { rnd: seeded(4), unlimited: true, length: 'short' }); s = T.state;
+  check('who am i: the category with most votes is dealt', s.phase === 'pick' && T.act(0, { t: 'pick', c: 'food' }) && T.act(1, { t: 'pick', c: 'food' }) && T.act(2, { t: 'pick', c: 'animals' }) && s.category === 'Food & drink' && s.words.every(w => WHOAMI_SETS.find(c => c.id === 'food').words.includes(w)));
+  check('who am i: every category has a word for all ten players', WHOAMI_SETS.every(c => new Set(c.words).size >= 10));
   for (let k = 0; k < 120; k++) { const i = s.turn; T.act(i, { t: 'ask', text: 'Am I?' }); for (const j of T.G.waiting(s)) T.act(j, { t: 'answer', a: 'no' }); T.act(i, { t: 'pass' }); }
   check('who am i: unlimited never runs out of questions', !s.over && s.history[s.turn].length >= 30);
   T = createTable('signals', bots(4), { rnd: seeded(3) }); s = T.state;

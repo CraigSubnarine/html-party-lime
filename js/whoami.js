@@ -8,6 +8,7 @@ GAMES.whoami = {
   lengths: { short: 'Up to 4 questions each', standard: 'Up to 8 questions each' },
   options: [{ id: 'unlimited', label: 'Unlimited questions and guesses', on: false }, { id: 'adults', label: 'Adults pack (18+)', on: false }],
   rules: [
+    'First everyone <b>votes for a category</b>: people, cartoons, animals, food, objects and more, or a mix of anything. The most votes wins.',
     'Everyone gets a <b>word</b>: a person, a character, an animal or a thing. You can see everyone\'s word on your phone, but <b>not your own</b>.',
     'On your turn, ask a <b>yes-or-no question</b> about your word ("Am I a person?"). Type it, or just say it out loud and tap Ask.',
     'Everyone else answers <b>Yes</b>, <b>No</b> or <b>Sort of</b> on their phones.',
@@ -16,17 +17,24 @@ GAMES.whoami = {
     'With a big screen, the words only show on phones, so nobody sees their own.',
   ],
   start(names, opts) {
-    const rnd = opts.rnd ?? rand, pool = shuffle([...WHOAMI, ...(opts.adults ? WHOAMI_ADULTS : [])], rnd);
-    const s = { names, n: names.length, words: pool.slice(0, names.length), scores: names.map(() => 0), solved: names.map(() => false), asked: names.map(() => 0), max: opts.unlimited ? Infinity : opts.length === 'short' ? 4 : 8, idle: 0, history: names.map(() => []), adults: !!opts.adults, rnd, turn: Math.floor(rnd() * names.length), auto: null, round: 0 };
-    waStartTurn(s);
+    const rnd = opts.rnd ?? rand;
+    const s = { names, n: names.length, words: [], category: null, picks: names.map(() => null), scores: names.map(() => 0), solved: names.map(() => false), asked: names.map(() => 0), max: opts.unlimited ? Infinity : opts.length === 'short' ? 4 : 8, idle: 0, history: names.map(() => []), adults: !!opts.adults, rnd, turn: Math.floor(rnd() * names.length), auto: null, round: 0, phase: 'pick' };
+    countdown(s, 25000);
     return s;
   },
   waiting(s) {
+    if (s.phase === 'pick') return s.names.map((_, i) => i).filter(i => s.picks[i] == null);
     if (s.phase === 'ask' || s.phase === 'decide') return [s.turn];
     if (s.phase === 'answer') return s.names.map((_, i) => i).filter(i => i !== s.turn && s.answers[i] == null);
     return [];
   },
   apply(s, i, m) {
+    if (s.phase === 'pick') {
+      if (m.t !== 'pick' || s.picks[i] != null || !waChoices(s).some(c => c.id === m.c)) return false;
+      s.picks[i] = m.c;
+      if (s.picks.every(p => p != null)) waDeal(s);
+      return true;
+    }
     if (i !== s.turn && s.phase !== 'answer') return false;
     s.idle = 0;
     if (s.phase === 'ask' && m.t === 'ask') {
@@ -48,6 +56,7 @@ GAMES.whoami = {
   },
   advance(s) {
     s.auto = null;
+    if (s.phase === 'pick') return waDeal(s);
     if (s.phase !== 'shown' && ++s.idle >= 3 * s.n) return waOver(s); // (nobody is playing any more)
     if (s.phase === 'ask') waNext(s);
     else if (s.phase === 'answer') waAnswered(s);
@@ -55,6 +64,16 @@ GAMES.whoami = {
     else if (s.phase === 'shown') waNext(s);
   },
   view(s, me) {
+    if (s.phase === 'pick') {
+      const votes = id => s.picks.filter(p => p === id).length;
+      return {
+        title: 'Pick a category',
+        players: s.names.map((_, i) => ({ score: 0, tag: s.picks[i] ? 'Voted' : '' })),
+        secret: null,
+        stage: [{ k: 'prompt', text: 'What should the words be?', sub: 'The most votes wins' }, ...(me < 0 || s.picks[me] ? [{ k: 'list', title: 'Votes', items: waChoices(s).map(c => ({ text: c.name, tag: votes(c.id) ? `${votes(c.id)}` : '', hl: me >= 0 && s.picks[me] === c.id })) }] : [])],
+        ctrl: me < 0 ? null : s.picks[me] ? { kind: 'wait', text: 'Voted. Waiting for the others...' } : { kind: 'choose', t: 'pick', field: 'c', options: waChoices(s).map(c => ({ label: c.name, value: c.id })) },
+      };
+    }
     const name = i => s.names[i], mine = s.turn === me, tally = a => s.names.filter((_, k) => s.answers?.[k] === a).length;
     // Your own word stays hidden until you've got it; the big screen hides everyone's (they're all looking at it).
     const words = { k: 'list', title: 'Words', items: s.names.map((_, i) => ({ seat: i, text: s.solved[i] || (me >= 0 && i !== me) ? shown(s.words[i]) : i === me ? '???' : '(on your phones)', hl: s.turn === i, tag: s.solved[i] ? 'Got it!' : s.max === Infinity ? `${s.asked[i]} asked` : `${s.asked[i]}/${s.max} asked` })) };
@@ -79,18 +98,32 @@ GAMES.whoami = {
       ctrl = { kind: 'wait', text: '' };
     } else stage = [words];
     return {
-      title: `${s.solved.filter(Boolean).length} of ${s.n} worked out`,
+      title: `${s.category} · ${s.solved.filter(Boolean).length} of ${s.n} got it`,
       players: s.names.map((_, i) => ({ score: s.scores[i], tag: s.phase === 'answer' && s.answers[i] ? { yes: 'Yes', no: 'No', maybe: 'Sort of' }[s.answers[i]] : '' })),
       secret: null, stage, ctrl,
     };
   },
   bot(s, i) {
+    if (s.phase === 'pick') return { t: 'pick', c: pick(waChoices(s), s.rnd).id };
     if (s.phase === 'ask') return s.rnd() < 0.2 ? { t: 'guessNow' } : { t: 'ask', text: pick(['Am I a person?', 'Am I an animal?', 'Am I real?', 'Can I fly?', 'Am I famous?', 'Am I food?'], s.rnd) };
     if (s.phase === 'answer') return { t: 'answer', a: pick(['yes', 'no', 'maybe'], s.rnd) };
     return s.rnd() < 0.35 ? { t: 'guess', text: shown(s.words[i]) } : s.rnd() < 0.5 ? { t: 'guess', text: 'Banana' } : { t: 'pass' };
   },
 };
 
+// The categories to vote on: each one, or a mix of everything.
+function waChoices(s) {
+  return [...WHOAMI_SETS, ...(s.adults ? [{ id: 'adults', name: 'Adults only', words: WHOAMI_ADULTS }] : []), { id: 'any', name: 'Anything', words: [...WHOAMI, ...(s.adults ? WHOAMI_ADULTS : [])] }];
+}
+// The vote is in (a tie is settled by chance; no votes means anything): deal the words and start.
+function waDeal(s) {
+  const all = waChoices(s), count = c => s.picks.filter(p => p === c.id).length, top = Math.max(...all.map(count));
+  const c = top ? pick(all.filter(x => count(x) === top), s.rnd) : all[all.length - 1];
+  s.category = c.name;
+  s.words = shuffle([...c.words], s.rnd).slice(0, s.n);
+  fx(s, 'say', c.name, null, true);
+  waStartTurn(s);
+}
 function waStartTurn(s) {
   s.q = null;
   s.answers = s.names.map(() => null);

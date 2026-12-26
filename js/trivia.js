@@ -1,62 +1,23 @@
 // Trivia race: a general knowledge question with four answers, everyone at once. 500 points for a right answer, plus a
 // speed bonus: 500 to the first right answer, 400 to the second, and so on.
-// Each line: the question, the right answer, then three wrong ones.
-const TRIVIA = `What is the biggest planet in our solar system?|Jupiter|Saturn|Neptune|Earth
-Which planet is closest to the Sun?|Mercury|Venus|Mars|Earth
-Which planet is known as the Red Planet?|Mars|Venus|Jupiter|Mercury
-How many continents are there?|7|5|6|8
-What is the largest ocean?|Pacific|Atlantic|Indian|Arctic
-What is the tallest land animal?|Giraffe|Elephant|Camel|Ostrich
-What is the largest animal alive?|Blue whale|African elephant|Whale shark|Giraffe
-Which is the fastest land animal?|Cheetah|Lion|Horse|Greyhound
-How many legs does a spider have?|8|6|10|12
-How many sides does a hexagon have?|6|5|7|8
-What is the capital of Japan?|Tokyo|Kyoto|Osaka|Seoul
-What is the capital of Australia?|Canberra|Sydney|Melbourne|Perth
-What is the capital of Canada?|Ottawa|Toronto|Vancouver|Montreal
-What is the capital of Brazil?|Brasília|Rio de Janeiro|São Paulo|Salvador
-What is the capital of France?|Paris|Lyon|Marseille|Nice
-What is the capital of Egypt?|Cairo|Alexandria|Luxor|Giza
-Which country is shaped like a boot?|Italy|Greece|Spain|Portugal
-In which country are the pyramids of Giza?|Egypt|Mexico|Peru|Sudan
-Which country gave the Statue of Liberty to the United States?|France|Britain|Spain|Italy
-What is the longest river in South America?|Amazon|Orinoco|Paraná|Magdalena
-On which continent is the Sahara Desert?|Africa|Asia|Australia|South America
-What is the highest mountain above sea level?|Everest|K2|Kilimanjaro|Denali
-What do bees make?|Honey|Silk|Milk|Wax paper
-What gas do plants take in from the air?|Carbon dioxide|Oxygen|Helium|Hydrogen
-What is frozen water called?|Ice|Steam|Dew|Fog
-At what temperature does water boil at sea level, in Celsius?|100|90|120|80
-What is the chemical symbol for gold?|Au|Ag|Gd|Go
-What is H2O better known as?|Water|Salt|Sugar|Air
-Which organ pumps blood around the body?|Heart|Liver|Lungs|Kidney
-How many colours are usually named in a rainbow?|7|5|6|9
-How many days are in a leap year?|366|365|364|367
-Which month has the fewest days?|February|April|June|November
-How many minutes are in two hours?|120|100|140|200
-What is 12 times 12?|144|124|132|154
-Which is the smallest prime number?|2|1|3|5
-How many players from one team are on a football (soccer) pitch?|11|9|10|12
-In which sport do you score a slam dunk?|Basketball|Volleyball|Tennis|Cricket
-How many rings are on the Olympic flag?|5|4|6|7
-In tennis, what word means zero points?|Love|Nil|Duck|Blank
-How many strings does a standard guitar have?|6|4|5|7
-How many keys does a full-size piano have?|88|76|96|66
-Who painted the Mona Lisa?|Leonardo da Vinci|Michelangelo|Picasso|Van Gogh
-Who wrote Romeo and Juliet?|William Shakespeare|Charles Dickens|Jane Austen|Mark Twain
-What is the name of the toy cowboy in Toy Story?|Woody|Buzz|Andy|Rex
-What kind of fish is Nemo?|Clownfish|Goldfish|Angelfish|Pufferfish
-What is the name of the snowman in Frozen?|Olaf|Sven|Kristoff|Hans
-Which superhero is also known as Bruce Wayne?|Batman|Superman|Spider-Man|Iron Man
-Who was the first person to walk on the Moon?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|John Glenn
-In which year did people first walk on the Moon?|1969|1959|1972|1975
-Which ship sank after hitting an iceberg in 1912?|Titanic|Lusitania|Bismarck|Mayflower
-What is the hardest natural material?|Diamond|Iron|Granite|Quartz
-Which bird cannot fly?|Penguin|Eagle|Swan|Parrot
-What is a baby frog called?|Tadpole|Cub|Calf|Fry
-Which metal is liquid at room temperature?|Mercury|Lead|Tin|Zinc
-What is the main ingredient in guacamole?|Avocado|Peas|Cucumber|Spinach
-Sushi comes from which country?|Japan|China|Thailand|Vietnam`.split('\n').map(l => l.split('|'));
+// The questions are in trivia-questions.js; capitals and chemical symbols are made into questions here.
+const TRIVIA_SETS = (() => {
+  const sets = Object.values(TRIVIA_TEXT).map(t => t.split('\n').map(l => l.split('|')));
+  const pairs = list => list.split(',').map(p => p.split(':'));
+  // Three wrong answers from the same list, the same ones every time.
+  const quiz = (list, ask) => list.map(([a, b], i) => [ask(a), b, ...[1, 2, 3].map(k => list[(i + k * Math.floor(list.length / 4)) % list.length][1])]);
+  return [...sets, TRIVIA_CAPITALS.flatMap(r => quiz(pairs(r), c => `What is the capital of ${c}?`)), quiz(pairs(TRIVIA_SYMBOLS), e => `What is the chemical symbol for ${e.toLowerCase()}?`)];
+})();
+const TRIVIA = TRIVIA_SETS.flat();
+
+// The order questions come in (the next one is at the end): the subjects take turns, so no game is all one thing, and
+// questions this phone has had recently wait until the fresh ones run out.
+function tvDeck(seen, rnd) {
+  const old = new Set(seen), order = [];
+  const sets = TRIVIA_SETS.map(set => shuffle(set.filter(q => !old.has(q[0])), rnd));
+  while (sets.some(x => x.length)) for (const set of shuffle([...sets], rnd)) if (set.length) order.push(set.pop());
+  return [...shuffle(TRIVIA.filter(q => old.has(q[0])), rnd), ...order.reverse()];
+}
 
 GAMES.trivia = {
   id: 'trivia', name: 'Trivia race', min: 2, max: 10,
@@ -69,7 +30,8 @@ GAMES.trivia = {
   ],
   start(names, opts) {
     const rnd = opts.rnd ?? rand;
-    const s = { names, n: names.length, rounds: opts.length === 'short' ? 8 : 15, round: 0, scores: names.map(() => 0), rnd, deck: shuffle([...TRIVIA], rnd), auto: null };
+    const s = { names, n: names.length, rounds: opts.length === 'short' ? 8 : 15, round: 0, scores: names.map(() => 0), rnd, deck: tvDeck(opts.seen ?? [], rnd), auto: null };
+    s.used = s.deck.slice(-s.rounds).map(q => q[0]); // (remembered by the host's phone)
     tvRound(s);
     return s;
   },

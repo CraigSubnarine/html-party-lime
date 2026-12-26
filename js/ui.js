@@ -169,7 +169,8 @@ function startTable(seats) {
   app.seats = seats;
   app.gid++;
   app.overShown = null;
-  app.T = createTable(app.game, seats, { ...gameOpts(), ...(GAMES[app.game].ownTimer ? { timer: 1 } : {}), length: app.length, speed: testSpeed }, onTableChange);
+  app.T = createTable(app.game, seats, { ...gameOpts(), ...(GAMES[app.game].ownTimer ? { timer: 1 } : {}), length: app.length, speed: testSpeed, seen: store.get(`party-seen-${app.game}`, []) }, onTableChange);
+  if (app.T.state.used) store.set(`party-seen-${app.game}`, [...store.get(`party-seen-${app.game}`, []), ...app.T.state.used].slice(-400));
   app.T.gid = `${myId}-${app.gid}`;
   showParty();
   onTableChange();
