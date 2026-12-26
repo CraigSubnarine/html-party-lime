@@ -305,6 +305,26 @@
   #ctrl .opts .mark { flex: none; font-style: normal; font-size: 1.4rem; }
   #ctrl .opts button.picked[class*="a"] { border-color: #fff; box-shadow: 0 0 0 3px var(--gold); }
   #ctrl .opts button[class*="a"]:disabled:not(.picked) { opacity: .4; }
+  /* The host's Start stays on screen however long the list of players is. */
+  #lobby #dealBtn { position: sticky; bottom: 0; z-index: 2; flex: none; box-shadow: 0 -10px 18px #0007; }
+  #lobby #dealBtn:disabled { opacity: 1; filter: grayscale(.7) brightness(.8); }
+  /* A long call-out wraps rather than running off both sides. */
+  .callout { white-space: normal; width: max-content; max-width: 94vw; text-align: center; line-height: 1.15; }
+  /* A full room's answers: smaller boxes, so they are all on the screen sooner. */
+  .tally.many .counts { gap: 4px; } .tally.many .count { flex-basis: 30%; padding: 3px; border-radius: 10px; font-size: .78rem; line-height: 1.2; } .tally.many .count strong { font-size: 1.15rem; }
+  /* Long lists (everyone's words or clues) take tighter rows. */
+  .plist.many li { padding-top: 2px; padding-bottom: 2px; min-height: 0; font-size: .85rem; }
+  /* Secret Signals' numbers, five to a row, so the board stays in view. */
+  #ctrl .opts.nums { grid-template-columns: repeat(5, 1fr); gap: 5px; max-height: none; } #ctrl .opts.nums button { min-height: 46px; padding: 0; }
+  #ctrl .tools .colours { grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  /* The big screen: everything on one screen (a TV can't be scrolled). */
+  #party.bigscreen #turn { font-size: 1.4rem; padding: 2px 10px; margin-top: 2px; }
+  #party.bigscreen .plist.many ul { display: block; columns: 2; column-gap: 24px; } #party.bigscreen .plist.many li { break-inside: avoid; font-size: clamp(.9rem, 1.6vw, 1.35rem); }
+  #party.bigscreen .plist.many .who, #party.bigscreen .plist.many .what { font-size: inherit; }
+  #party.bigscreen .plist.many .what, #party.bigscreen .plist.many .answer { font-size: inherit; }
+  #party.bigscreen.board-game #stage .prompt h2 { font-size: 2rem; margin: 0; } #party.bigscreen.board-game #stage .prompt p { margin: 0; }
+  #party.bigscreen.board-game #body { gap: 4px; padding: 2px 0; }
+  .bigscreen .grid { gap: 6px; } .bigscreen .grid .cell { min-height: 8.4vh; }
 </style>
 </head>
 <body>

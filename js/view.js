@@ -86,7 +86,7 @@ function drawStage(v) {
     if (b.k === 'prompt') { const d = text('div', 'prompt'); d.append(text('h2', '', b.text)); if (b.sub) d.append(text('p', '', b.sub)); box.append(d); }
     else if (b.k === 'big') { const d = text('div', 'bigword'); d.append(text('b', '', b.text)); if (b.sub) d.append(text('p', '', b.sub)); box.append(d); }
     else if (b.k === 'list') {
-      const d = text('div', 'plist'), ul = document.createElement('ul');
+      const d = text('div', `plist${b.items.length > 5 ? ' many' : ''}`), ul = document.createElement('ul');
       if (b.title) d.append(text('h3', '', b.title));
       for (const it of b.items) {
         const li = text('li', [it.hl && 'hl', it.win && 'win'].filter(Boolean).join(' '));
@@ -100,7 +100,7 @@ function drawStage(v) {
       d.append(ul);
       box.append(d);
     } else if (b.k === 'tally') { // how the room answered: a headline, then a big count for each answer
-      const d = text('div', 'tally'), row = text('div', 'counts');
+      const d = text('div', `tally${b.items.length > 6 ? ' many' : ''}`), row = text('div', 'counts');
       if (b.head) d.append(text('b', `verdict ${b.tone ?? ''}`, b.head));
       for (const it of b.items) {
         const c = text('div', `count ${it.tone}${it.n ? '' : ' none'}`);
@@ -181,7 +181,7 @@ function drawCtrl(v) {
     return;
   }
   if (c.kind === 'choose') {
-    const opts = text('div', `opts${c.options.length <= 4 && c.options.every(o => o.label.length <= 14) ? ' two' : c.options.length > 4 ? ' many' : ''}`);
+    const opts = text('div', `opts${c.options.length <= 4 && c.options.every(o => o.label.length <= 14) ? ' two' : c.options.length > 4 ? (c.options.every(o => o.label.length <= 2) ? ' nums' : ' many') : ''}`);
     for (const o of c.options) {
       const b = text('button', o.tone ?? '', o.label);
       if (o.mark) { const m = text('i', 'mark', o.mark); m.setAttribute('aria-hidden', 'true'); b.prepend(m); }

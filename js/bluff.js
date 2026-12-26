@@ -82,7 +82,7 @@ GAMES.bluff = {
         : { kind: 'choose', t: 'pick', field: 'i', label: 'Pick the truth', options: s.options.map((o, k) => ({ label: o.text, value: k, by: o.by })).filter(o => !o.by.includes(me)).map(({ label, value }) => ({ label, value })) };
     } else {
       const real = s.options.findIndex(o => !o.by.length), found = s.picks.filter(p => p === real).length;
-      stage = [{ k: 'big', text: shown(s.truth), sub: s.fact }, { k: 'tally', head: found ? `${found} found it!` : 'Nobody found it!', tone: found ? 'yes' : 'no', items: s.options.map((o, k) => ({
+      stage = [{ k: 'big', text: shown(s.truth), sub: s.fact }, { k: 'tally', head: found ? `${found} found it!` : 'Nobody found it!', tone: found ? 'yes' : 'no', items: s.options.map((o, k) => [o, k]).sort((a, b) => !!a[0].by.length - !!b[0].by.length) /* the truth first */.map(([o, k]) => ({
         label: o.by.length ? `"${o.text}" by ${o.by.map(name).join(' and ')}` : `"${o.text}" TRUE`, tone: o.by.length ? 'plain' : 'yes',
         n: s.picks.filter(p => p === k).length, names: s.names.filter((_, v) => s.picks[v] === k) })) }];
       if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next question', move: { t: 'ready' }, primary: true }] };
