@@ -150,12 +150,22 @@
   .page .art { width: min(100%, 360px, 50vh); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; box-shadow: 0 6px 16px #0008; }
   .page.small .words { font-size: 1.1rem; padding: 8px 14px; }
   .page.small .art { width: min(38%, 150px); }
-  #ctrl .pad { align-self: center; width: min(100%, max(200px, calc(100dvh - 400px))); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; touch-action: none; box-shadow: 0 6px 16px #0008; }
-  #ctrl .tools { display: grid; grid-template-columns: repeat(5, 1fr) 1.1fr 1.3fr; gap: 5px; }
-  #ctrl .tools button { min-height: 44px; padding: 0; font-size: .88rem; }
-  #ctrl .tools .sw { border-color: #0006; }
-  #ctrl .tools .sw.on { outline: 3px solid var(--gold); outline-offset: 1px; }
-  #ctrl .tools .size { grid-row: span 2; display: grid; place-items: center; }
+  #ctrl .pad { align-self: center; width: min(100%, max(190px, calc(100dvh - 430px))); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; touch-action: none; box-shadow: 0 6px 16px #0008; }
+  #ctrl .tools { display: flex; flex-direction: column; gap: 4px; }
+  #ctrl .tools .row { display: grid; gap: 4px; }
+  #ctrl .tools .kit { grid-template-columns: repeat(6, 1fr); }
+  #ctrl .tools .colours { grid-template-columns: repeat(11, 1fr); gap: 3px; }
+  #ctrl .tools .more { grid-template-columns: 1fr 1fr 1.9fr 1.2fr 1.2fr; }
+  #ctrl .tools button, #ctrl .tools .pick { min-height: 38px; min-width: 0; padding: 0; font-size: .84rem; }
+  #ctrl .tools button.on { background: var(--lime); color: #183008; }
+  #ctrl .tools button:disabled { opacity: .4; }
+  #ctrl .tools .sw, #ctrl .tools .pick.any { border: 2px solid #ffffff55; border-radius: 8px; }
+  #ctrl .tools .sw.on, #ctrl .tools .pick.any.on { outline: 3px solid var(--gold); outline-offset: 0; }
+  #ctrl .tools .pick { position: relative; display: grid; place-items: center; font-weight: 800; cursor: pointer; }
+  #ctrl .tools .pick.any { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); color: #fff; font-size: 1.2rem; text-shadow: 0 0 3px #000; }
+  #ctrl .tools .pick.back { border: 2px solid var(--line); border-radius: 12px; font-size: .76rem; }
+  #ctrl .tools .pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  #ctrl .tools .size { display: grid; place-items: center; }
   #ctrl .tools .size i { display: block; border-radius: 50%; background: var(--text); }
   #ctrl .padnote { margin: 0; min-height: 0; text-align: center; color: var(--gold); font-weight: 800; }
   #ctrl .padnote:empty { display: none; }

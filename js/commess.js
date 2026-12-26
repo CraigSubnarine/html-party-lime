@@ -2,23 +2,36 @@
 // books go round the room: draw the line you're handed, or write what the drawing you're handed shows, until each book
 // has a page from everyone (Short: up to 5 pages). Then the album: every book page by page, each page next to the one it
 // came from, and everyone taps ❤ on the pages they love: 100 points a ❤ to whoever made it. Most points wins.
-// A drawing is strokes, not an image: [colour, size, x0, y0, x1, y1, ...] on a 600 x 600 page (10-45 KB a page, under
-// the room's 256 KB a message). The host checks every drawing a guest sends (cmStrokes): numbers on the page, capped.
+// A drawing is strokes, not an image, on a 600 x 600 page (10-45 KB a page, under the room's 256 KB a message):
+//   a line drawn by hand  [colour, size, x0, y0, x1, y1, ...]
+//   a shape               [colour, size, 'line' | 'rect' | 'oval' | 'tri', filled 0/1, x0, y0, x1, y1]
+//   the background        ['bg', '#rrggbb'] (first, only if it isn't white)
+// colour is a number in CM_COLORS, a '#rrggbb' from the picker, or -1 for the eraser (whatever the background is).
+// The host checks every drawing a guest sends (cmStrokes): known parts only, numbers on the page, capped.
 const CM_W = 600;
 const CM_COLORS = ['#1b1b1b', '#ffffff', '#9a9a9a', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#8d5a2b'];
-const CM_COLOR_NAMES = ['Black', 'White (rubs out)', 'Grey', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Brown'];
+const CM_COLOR_NAMES = ['Black', 'White', 'Grey', 'Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Brown'];
 const CM_SIZES = [5, 14, 34];
 const CM_MAX = 4000; // points in one drawing
 const CM_GUESSES = ['A potato with feelings', 'Abstract art', 'My uncle on a Sunday', 'A very sad cloud', 'Spaghetti?', 'A cat, probably', 'A hot dog in space', 'The traffic on the highway'];
-const CM_TIME = { write: 50000, draw: 80000, describe: 40000 };
+const CM_SHAPES = ['line', 'rect', 'oval', 'tri'];
+const CM_TIME = { write: 1, draw: 1, describe: 1 }; // the phases where people make a page
+const CM_DRAW_SECS = [30, 60, 80, 120, 180, 0], CM_TYPE_SECS = [20, 30, 45, 60, 90, 0]; // 0: no limit
+const cmHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 
 GAMES.commess = {
   id: 'commess', name: 'Broken Telephone', min: 3, max: 10,
   blurb: 'Write, draw, guess, repeat. Like Gartic Phone.',
   lengths: { short: 'Books of up to 5 pages', standard: 'Every book goes round the whole room' },
-  options: [{ id: 'adults', label: 'Adults pack (18+)', on: false }],
+  ownTimer: true, // (its two settings below take the place of the Timer row)
+  options: [
+    { id: 'drawSecs', label: 'Time to draw', on: 80, choices: CM_DRAW_SECS.map(v => [v, v ? `${v} seconds` : 'No limit']) },
+    { id: 'typeSecs', label: 'Time to type', on: 45, choices: CM_TYPE_SECS.map(v => [v, v ? `${v} seconds` : 'No limit']) },
+    { id: 'adults', label: 'Adults pack (18+)', on: false },
+  ],
   rules: [
     'Everyone <b>writes a line</b> for someone else to draw: a thing, a person, something happening. Send it blank and you get one of ours.',
+    'Drawing tools: pen, <b>eraser</b>, line, box, oval and triangle (turn on <b>Fill</b> for solid shapes), any <b>colour</b>, and a <b>background</b> colour. The host sets how long you get.',
     'The books go round. You get the last page of somebody\'s book: words? <b>Draw them.</b> A drawing? <b>Write what it shows.</b> Nobody sees the earlier pages.',
     'Short game: books of up to 5 pages. Full game: every book goes round the whole room.',
     '<b>The album:</b> every book is shown page by page, so you see how far the line drifted. Tap <b>❤ Love it</b> on the pages you love: 100 points a ❤ to whoever made the page.',
@@ -27,6 +40,7 @@ GAMES.commess = {
   start(names, opts) {
     const rnd = opts.rnd ?? rand, n = names.length;
     const s = { names, n, pages: opts.length === 'short' ? Math.min(n, 5) : n, scores: names.map(() => 0), adults: !!opts.adults, rnd, auto: null, k: -1 };
+    s.secs = { draw: CM_DRAW_SECS.includes(opts.drawSecs) ? opts.drawSecs : 80, type: CM_TYPE_SECS.includes(opts.typeSecs) ? opts.typeSecs : 45 };
     // Book b's page k is made by order[(b + shift[k]) % n]: everyone once per book, and a different neighbour each page.
     s.order = shuffle(names.map((_, i) => i), rnd);
     s.shift = [0, ...shuffle(Array.from({ length: n - 1 }, (_, j) => j + 1), rnd)];
@@ -126,12 +140,15 @@ function cmNext(s) {
   s.k++;
   if (s.k >= s.pages) { s.book = 0; return cmShowBook(s); }
   s.phase = s.k === 0 ? 'write' : s.k % 2 ? 'draw' : 'describe';
-  countdown(s, CM_TIME[s.phase]);
+  const secs = s.phase === 'draw' ? s.secs.draw : s.secs.type;
+  s.untimed = !secs; // (no limit: the countdown is never run, the host can skip)
+  countdown(s, (secs || 60) * 1000);
 }
 function cmShowBook(s) {
   if (s.book >= s.n) return cmOver(s);
   s.page = 0;
   s.phase = 'album';
+  s.untimed = false;
   countdown(s, cmPageTime(s));
 }
 // The album turns a page by itself; after a book's last page, its ❤s become points.
@@ -149,19 +166,23 @@ function cmOver(s) {
   s.phase = 'done';
   s.over = { places, head: ['Points'], rows: places.map(i => ({ seat: i, cells: [s.scores[i]] })), note: '100 points for every ❤' };
 }
-// A drawing from a guest, made safe: known colours and sizes, whole numbers on the page, at most CM_MAX points.
+// A drawing from a guest, made safe: known parts, colours and sizes, whole numbers on the page, at most CM_MAX points.
 function cmStrokes(d) {
   if (!Array.isArray(d)) return null;
-  const out = [];
-  let pts = 0;
+  const out = [], at = v => Math.max(0, Math.min(CM_W, Math.round(+v) || 0));
+  const colour = c => c === -1 || cmHex(c) || (Number.isInteger(c) && !!CM_COLORS[c]);
+  let pts = 0, bg = null;
   for (const st of d.slice(0, 600)) {
-    if (!Array.isArray(st) || st.length < 4 || st.length % 2 || st.length > 2 + 2 * CM_MAX) continue;
-    if (!Number.isInteger(st[0]) || !CM_COLORS[st[0]] || !Number.isInteger(st[1]) || !CM_SIZES[st[1]]) continue;
-    pts += (st.length - 2) / 2;
+    if (!Array.isArray(st)) continue;
+    if (st[0] === 'bg') { if (cmHex(st[1])) bg = ['bg', st[1]]; continue; }
+    if (!colour(st[0]) || !Number.isInteger(st[1]) || !CM_SIZES[st[1]]) continue;
+    const shape = typeof st[2] === 'string';
+    if (shape ? st.length !== 8 || !CM_SHAPES.includes(st[2]) : st.length < 4 || st.length % 2 || st.length > 2 + 2 * CM_MAX) continue;
+    pts += shape ? 2 : (st.length - 2) / 2;
     if (pts > CM_MAX) break;
-    out.push([st[0], st[1], ...st.slice(2).map(v => Math.max(0, Math.min(CM_W, Math.round(+v) || 0)))]);
+    out.push(shape ? [st[0], st[1], st[2], st[3] ? 1 : 0, ...st.slice(4).map(at)] : [st[0], st[1], ...st.slice(2).map(at)]);
   }
-  return out;
+  return bg ? [bg, ...out] : out;
 }
 // A stand-in player's drawing: a circle, a line and a dot.
 function cmScribble(rnd) {

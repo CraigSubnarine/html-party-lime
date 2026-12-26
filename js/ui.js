@@ -134,24 +134,25 @@ function openSetup(id) {
   for (const b of document.querySelectorAll('[data-length]')) { b.classList.toggle('on', b.dataset.length === app.length); b.textContent = labels[b.dataset.length === 'short' ? 0 : 1]; }
   $('lengthNote').textContent = G.lengths[app.length];
   $('optRows').replaceChildren(...(G.options ?? []).map(o => {
+    if (o.choices) return selectRow(o.id, o.label, o.choices);
     const row = text('label', 'row'), box = document.createElement('input');
     box.type = 'checkbox';
     box.dataset.opt = o.id;
     box.checked = gameOpts()[o.id];
     row.append(text('span', '', o.label), box);
     return row;
-  }), timerRow());
+  }), ...(G.ownTimer ? [] : [selectRow('timer', 'Timer', TIMERS)]));
   for (const el of ['hostBtn', 'hostScreenBtn', 'hostNote']) $(el).hidden = !!G.local;
   $('headsBtn').hidden = $('catList').hidden = !G.local;
   if (G.local) headsCats();
   if (id) showScreen('setup', true);
 }
-function timerRow() {
+function selectRow(id, label, choices) {
   const row = text('label', 'row'), sel = document.createElement('select');
-  sel.dataset.opt = 'timer';
-  for (const [v, label] of TIMERS) { const o = text('option', '', label); o.value = v; sel.append(o); }
-  sel.value = gameOpts().timer;
-  row.append(text('span', '', 'Timer'), sel);
+  sel.dataset.opt = id;
+  for (const [v, name] of choices) { const o = text('option', '', name); o.value = v; sel.append(o); }
+  sel.value = gameOpts()[id];
+  row.append(text('span', '', label), sel);
   return row;
 }
 function openRules(id = app.view?.game ?? app.game) {
@@ -168,7 +169,7 @@ function startTable(seats) {
   app.seats = seats;
   app.gid++;
   app.overShown = null;
-  app.T = createTable(app.game, seats, { ...gameOpts(), length: app.length, speed: testSpeed }, onTableChange);
+  app.T = createTable(app.game, seats, { ...gameOpts(), ...(GAMES[app.game].ownTimer ? { timer: 1 } : {}), length: app.length, speed: testSpeed }, onTableChange);
   app.T.gid = `${myId}-${app.gid}`;
   showParty();
   onTableChange();
@@ -288,7 +289,7 @@ function showLobby(go = true) {
   if (document.activeElement !== $('lobbyNameInput')) $('lobbyNameInput').value = localName;
   $('code').textContent = d.code;
   $('shareBtn').hidden = !host;
-  $('lobbyNote').textContent = `${G.lengths[d.length]}.${d.opts?.adults ? ' Adults pack on.' : ''}${d.opts?.unlimited ? ' Unlimited guesses.' : ''}${timerText(d.opts?.timer)} ${host ? `Friends open ${location.host}${location.pathname.replace(/index\.html$/, '')} on their phones, tap Join a room and type the code.${app.bigScreen ? ' This screen shows the game for the room.' : ''}` : ''}`;
+  $('lobbyNote').textContent = `${G.lengths[d.length]}.${d.opts?.adults ? ' Adults pack on.' : ''}${d.opts?.unlimited ? ' Unlimited guesses.' : ''}${G.ownTimer ? ` To draw: ${d.opts?.drawSecs ? `${d.opts.drawSecs} s` : 'no limit'}. To type: ${d.opts?.typeSecs ? `${d.opts.typeSecs} s` : 'no limit'}.` : timerText(d.opts?.timer)} ${host ? `Friends open ${location.host}${location.pathname.replace(/index\.html$/, '')} on their phones, tap Join a room and type the code.${app.bigScreen ? ' This screen shows the game for the room.' : ''}` : ''}`;
   $('seatList').replaceChildren(...d.seats.map((s, k) => {
     const li = document.createElement('li');
     li.append(text('span', 'n', s.name), text('span', 'k', s.id === myId ? (host ? 'You · host' : 'You') : s.host ? 'Host' : s.bot ? 'Stand-in' : s.away ? 'Away' : 'Friend')); // names: text only
@@ -451,7 +452,7 @@ function pause() {
   $('quitBtn').textContent = 'Leave the game';
   $('quitBtn').dataset.armed = '';
   $('pauseNote').textContent = app.mode === 'heads' ? '' : 'The game keeps going while this menu is open.';
-  $('skipBtn').hidden = !(app.mode === 'host' && app.T && app.T.factor === 0);
+  $('skipBtn').hidden = !(app.mode === 'host' && app.T && (app.T.factor === 0 || app.T.state.untimed));
   showScreen('pause');
 }
 function resume() { showScreen(null); }

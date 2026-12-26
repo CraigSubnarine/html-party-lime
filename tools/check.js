@@ -112,7 +112,23 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 
 }
 // ---------- Broken Telephone by hand ----------
 {
-  const junk = cmStrokes([[0, 1, 10, 20, 30, 40], [99, 0, 1, 1], [1, 7, 1, 1], 'x', [2, 0, '<b>', 1e9, -5, 3.6], [3, 2, 5]]);
+  const art = [['bg', '#112233'], ['#ff00aa', 2, 'rect', 1, 10, 10, 200, 200], [-1, 1, 5, 5, 9, 9], [3, 0, 'tri', 0, -5, 999, 30, 30]];
+  check('commess: shapes, any colour, background and eraser are kept (on the page)', JSON.stringify(cmStrokes(art)) === JSON.stringify([art[0], art[1], art[2], [3, 0, 'tri', 0, 0, 600, 30, 30]]), JSON.stringify(cmStrokes(art)));
+  check('commess: bad colours, backgrounds and shapes are dropped', JSON.stringify(cmStrokes([['bg', 'url(x)'], ['red', 1, 1, 1], ['#12345', 1, 1, 1], [-2, 1, 1, 1], [0, 1, 'star', 1, 1, 1, 2, 2], [0, 1, 'rect', 1, 1, 1]])) === '[]');
+  const names = ['A', 'B', 'C'].map(name => ({ name, kind: 'me' }));
+  let T = createTable('commess', names, { rnd: seeded(1), drawSecs: 120, typeSecs: 20, timer: 1, speed: 1 });
+  T.pump();
+  check('commess: the typing time is the setting', T.view(0).timer?.total === 20000, JSON.stringify(T.view(0).timer));
+  for (const i of [0, 1, 2]) T.act(i, { t: 'text', text: 'a hat' });
+  check('commess: the drawing time is the setting', T.view(0).timer?.total === 120000, JSON.stringify(T.view(0).timer));
+  T.stop();
+  T = createTable('commess', names, { rnd: seeded(1), drawSecs: 0, typeSecs: 0, speed: 1 });
+  T.pump();
+  check('commess: no limit means no countdown, and the host can skip', T.view(0).timer == null && T.state.untimed && (T.skip(), T.state.phase === 'draw'));
+  T.stop();
+}
+{
+  const junk = cmStrokes([[0, 1, 10, 20, 30, 40], [99, 0, 1, 1], [1, 7, 1, 1], 'x', [2, 0, null, 1e9, -5, 3.6], [3, 2, 5]]);
   check('commess: drawings from guests are made safe', JSON.stringify(junk) === '[[0,1,10,20,30,40],[2,0,0,600,0,4]]', JSON.stringify(junk));
   check('commess: a drawing is capped', cmStrokes([[0, 0, ...Array(2 * CM_MAX + 2).fill(5)]]).length === 0 && cmStrokes(Array.from({ length: 50 }, () => [0, 0, ...Array(200).fill(5)])).reduce((a, st) => a + (st.length - 2) / 2, 0) <= CM_MAX);
   const T = createTable('commess', ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(9), length: 'short' });

@@ -47,7 +47,7 @@ function render(v) {
 function drawTurn(v) {
   const el = $('turn'), busy = v.players.map((p, k) => (p.waiting ? k : -1)).filter(k => k >= 0);
   const results = v.ctrl?.buttons?.every(b => b.move.t === 'ready'); // (just a Next button: nobody's turn)
-  el.hidden = !!v.over || !busy.length || !!results;
+  el.hidden = !!v.over || !busy.length || !!results || v.ctrl?.kind === 'draw'; // (the pad needs the room)
   if (el.hidden) return;
   const mine = v.mine && v.me >= 0;
   el.className = mine ? 'mine' : '';
@@ -176,91 +176,147 @@ function drawCtrl(v) {
   }
   if (c.kind === 'buttons') for (const bt of c.buttons) { const b = text('button', bt.primary ? 'primary' : '', bt.label); b.addEventListener('click', () => { b.disabled = true; send(bt.move); }); box.append(b); }
 }
-// Drawings (Broken Telephone): strokes of [colour, size, x, y, x, y...] on a CM_W square page.
-function paint(ctx, strokes, scale) {
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+// Drawings (Broken Telephone): the parts listed at the top of js/commess.js, on a CM_W square page.
+const backOf = d => (d[0]?.[0] === 'bg' ? d[0][1] : '#ffffff');
+const inkOf = (c, back) => (c === -1 ? back : typeof c === 'string' ? c : CM_COLORS[c]);
+function paintStroke(ctx, st, scale, back) {
+  if (st[0] === 'bg') return;
   ctx.lineCap = ctx.lineJoin = 'round';
-  for (const st of strokes) {
-    ctx.strokeStyle = ctx.fillStyle = CM_COLORS[st[0]];
-    ctx.lineWidth = CM_SIZES[st[1]] * scale;
-    ctx.beginPath();
-    if (st.length === 4) { ctx.arc(st[2] * scale, st[3] * scale, ctx.lineWidth / 2, 0, 2 * Math.PI); ctx.fill(); continue; }
-    ctx.moveTo(st[2] * scale, st[3] * scale);
-    for (let k = 4; k < st.length; k += 2) ctx.lineTo(st[k] * scale, st[k + 1] * scale);
+  ctx.strokeStyle = ctx.fillStyle = inkOf(st[0], back);
+  ctx.lineWidth = CM_SIZES[st[1]] * scale;
+  ctx.beginPath();
+  if (typeof st[2] === 'string') { // a shape, from one corner to the other
+    const [kind, fill] = [st[2], st[3]], [x0, y0, x1, y1] = st.slice(4).map(v => v * scale);
+    if (kind === 'line') { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); return; }
+    if (kind === 'rect') ctx.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    else if (kind === 'oval') ctx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, 2 * Math.PI);
+    else { ctx.moveTo((x0 + x1) / 2, y0); ctx.lineTo(x1, y1); ctx.lineTo(x0, y1); ctx.closePath(); }
+    if (fill) ctx.fill();
     ctx.stroke();
+    return;
   }
+  if (st.length === 4) { ctx.arc(st[2] * scale, st[3] * scale, ctx.lineWidth / 2, 0, 2 * Math.PI); ctx.fill(); return; }
+  ctx.moveTo(st[2] * scale, st[3] * scale);
+  for (let k = 4; k < st.length; k += 2) ctx.lineTo(st[k] * scale, st[k + 1] * scale);
+  ctx.stroke();
+}
+function paint(ctx, strokes, scale, back = backOf(strokes)) {
+  ctx.fillStyle = back;
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  for (const st of strokes) paintStroke(ctx, st, scale, back);
 }
 function fitArt(c, strokes) {
   c.width = c.height = Math.round((c.clientWidth || 300) * (devicePixelRatio || 1));
   paint(c.getContext('2d'), strokes, c.width / CM_W);
 }
-// The drawing pad: draw with a finger, pick a colour and brush, undo, clear, Done. Sent by itself when time runs out.
+// The drawing pad: a pen, an eraser and shapes, any colour and background, undo, clear, Done. Sent by itself when time
+// runs out.
+const PAD_TOOLS = [ // [id, name, icon]
+  ['pen', 'Pen', '<path d="M4 20l1-4L16 5l3 3L8 19z"/>'],
+  ['eraser', 'Eraser', '<path d="M9 19l-5-5 9-9 7 7-7 7zM8 10l7 7M9 19h11"/>'],
+  ['line', 'Line', '<path d="M5 19L19 5"/>'],
+  ['rect', 'Box', '<rect x="4" y="6" width="16" height="12"/>'],
+  ['oval', 'Oval', '<ellipse cx="12" cy="12" rx="9" ry="7"/>'],
+  ['tri', 'Triangle', '<path d="M12 4l9 16H3z"/>'],
+];
 function drawPad(box, c) {
   const pad = document.createElement('canvas'), tools = text('div', 'tools'), done = text('button', 'primary', 'Done'), note = text('p', 'padnote', '');
-  const strokes = [], pen = { c: 0, w: 1 };
+  const strokes = [], pen = { c: 0, w: 1, tool: 'pen', fill: 0, back: '#ffffff' };
   let cur = null, points = 0, sent = false, stash = null;
   pad.className = 'pad';
   pad.setAttribute('aria-label', 'Drawing pad');
-  const scale = () => pad.width / CM_W, redraw = () => paint(pad.getContext('2d'), strokes, scale());
+  const scale = () => pad.width / CM_W, redraw = () => paint(pad.getContext('2d'), strokes, scale(), pen.back);
   const fit = () => { pad.width = pad.height = Math.round(pad.clientWidth * (devicePixelRatio || 1)); redraw(); };
   const at = e => { const r = pad.getBoundingClientRect(); return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * CM_W), Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * CM_W)]; };
+  const count = () => strokes.reduce((a, st) => a + (typeof st[2] === 'string' ? 2 : (st.length - 2) / 2), 0);
   const full = () => { note.textContent = points >= CM_MAX ? 'This page is full!' : ''; return points >= CM_MAX; };
+  const ready = () => { done.disabled = sent || (!strokes.length && pen.back === '#ffffff'); };
+  const isShape = () => CM_SHAPES.includes(pen.tool);
   pad.addEventListener('pointerdown', e => {
     if (sent || cur || full()) return;
     try { pad.setPointerCapture(e.pointerId); } catch {}
-    cur = [pen.c, pen.w, ...at(e)];
+    const [x, y] = at(e);
+    cur = isShape() ? [pen.c, pen.w, pen.tool, pen.fill, x, y, x, y] : [pen.tool === 'eraser' ? -1 : pen.c, pen.w, x, y];
     strokes.push(cur);
-    points++;
+    points = count();
     stash = null;
     redraw();
-    done.disabled = false;
+    ready();
   });
   pad.addEventListener('pointermove', e => {
     if (!cur) return;
+    if (typeof cur[2] === 'string') { [cur[6], cur[7]] = at(e); redraw(); return; }
     const ctx = pad.getContext('2d'), k = scale();
     for (const p of e.getCoalescedEvents?.() ?? [e]) {
       const [x, y] = at(p), lx = cur[cur.length - 2], ly = cur[cur.length - 1];
       if (Math.hypot(x - lx, y - ly) < 3 || full()) continue;
       cur.push(x, y);
       points++;
-      Object.assign(ctx, { strokeStyle: CM_COLORS[cur[0]], lineWidth: CM_SIZES[cur[1]] * k, lineCap: 'round' });
-      ctx.beginPath(); ctx.moveTo(lx * k, ly * k); ctx.lineTo(x * k, y * k); ctx.stroke();
+      paintStroke(ctx, [cur[0], cur[1], lx, ly, x, y], k, pen.back);
     }
   });
-  for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, () => { cur = null; });
-  // The tools: two rows of colours, the brush size (tap to change), undo and clear (undo brings a cleared page back).
-  const swatches = CM_COLORS.map((col, i) => {
+  for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, () => {
+    if (cur && typeof cur[2] === 'string' && Math.hypot(cur[6] - cur[4], cur[7] - cur[5]) < 6) { strokes.splice(strokes.indexOf(cur), 1); points = count(); redraw(); ready(); } // (a tap, not a shape)
+    cur = null;
+  });
+  // The tools: what you draw with, the colours, then size, fill, background, undo and clear (undo brings a cleared page back).
+  const kit = text('div', 'row kit'), colours = text('div', 'row colours'), more = text('div', 'row more');
+  const toolButtons = PAD_TOOLS.map(([id, name, icon]) => {
+    const b = text('button', id === pen.tool ? 'on' : '');
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`; // our own icons only
+    b.setAttribute('aria-label', name);
+    b.title = name;
+    b.dataset.tool = id;
+    b.addEventListener('click', () => { pen.tool = id; for (const x of toolButtons) x.classList.toggle('on', x === b); fillBtn.disabled = !isShape() || id === 'line'; });
+    return b;
+  });
+  kit.append(...toolButtons);
+  const pickColour = (value, el) => { pen.c = value; for (const x of colours.children) x.classList.toggle('on', x === el); if (pen.tool === 'eraser') toolButtons[0].click(); };
+  colours.append(...CM_COLORS.map((col, i) => {
     const b = text('button', `sw${i === pen.c ? ' on' : ''}`);
     b.style.background = col;
     b.setAttribute('aria-label', CM_COLOR_NAMES[i]);
-    b.addEventListener('click', () => { pen.c = i; for (const x of swatches) x.classList.toggle('on', x === b); });
+    b.addEventListener('click', () => pickColour(i, b));
     return b;
-  });
+  }));
+  const picker = (cls, label, value, onPick) => { // the phone's own colour picker, behind a button of ours
+    const wrap = text('label', `pick ${cls}`), input = document.createElement('input'), sign = text('span', '', label);
+    input.type = 'color';
+    input.value = value;
+    input.setAttribute('aria-label', cls === 'back' ? 'Background colour' : 'Any colour');
+    for (const ev of ['input', 'change']) input.addEventListener(ev, () => onPick(input.value, wrap));
+    wrap.append(sign, input);
+    return wrap;
+  };
+  colours.append(picker('any', '+', '#ff4fa0', (v, wrap) => { wrap.style.background = v; pickColour(v, wrap); }));
   const size = text('button', 'size'), dot = text('i', '');
   const showSize = () => { dot.style.width = dot.style.height = `${[6, 14, 26][pen.w]}px`; size.setAttribute('aria-label', `Brush size ${['small', 'medium', 'big'][pen.w]}`); };
   size.append(dot);
   size.addEventListener('click', () => { pen.w = (pen.w + 1) % CM_SIZES.length; showSize(); });
   showSize();
-  const undo = text('button', '', 'Undo'), clear = text('button', '', 'Clear');
-  const count = () => strokes.reduce((a, st) => a + (st.length - 2) / 2, 0);
+  const fillBtn = text('button', '', 'Fill'), undo = text('button', '', 'Undo'), clear = text('button', '', 'Clear');
+  fillBtn.disabled = true;
+  fillBtn.setAttribute('aria-pressed', 'false');
+  fillBtn.addEventListener('click', () => { pen.fill = pen.fill ? 0 : 1; fillBtn.classList.toggle('on', !!pen.fill); fillBtn.setAttribute('aria-pressed', String(!!pen.fill)); });
+  const back = picker('back', 'Background', pen.back, v => { if (sent) return; pen.back = v; redraw(); ready(); });
   undo.addEventListener('click', () => {
     if (sent) return;
     if (stash) { strokes.push(...stash); stash = null; } else strokes.pop();
-    points = count(); full(); redraw(); done.disabled = !strokes.length;
+    points = count(); full(); redraw(); ready();
   });
   clear.addEventListener('click', () => {
     if (sent || !strokes.length) return;
     stash = strokes.splice(0);
-    points = 0; full(); redraw(); done.disabled = true;
+    points = 0; full(); redraw(); ready();
   });
-  tools.append(...swatches.slice(0, 5), size, undo, ...swatches.slice(5), clear);
+  more.append(size, fillBtn, back, undo, clear);
+  tools.append(kit, colours, more);
   const submit = () => {
     if (sent) return;
     sent = true;
     done.disabled = true;
     sfx.send();
-    send({ t: c.t, d: strokes });
+    send({ t: c.t, d: pen.back === '#ffffff' ? strokes : [['bg', pen.back], ...strokes] });
   };
   done.disabled = true;
   done.addEventListener('click', submit);

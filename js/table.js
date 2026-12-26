@@ -61,7 +61,7 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
   function changed() { onChange(T); pump(); }
   // How long this countdown runs. The Timer setting only changes the ones someone has to act in; a pause to show a
   // result always ends by itself. 0: no limit.
-  function length() { const s = T.state; return s.auto * T.speed * (G.waiting(s).length ? T.factor : 1); }
+  function length() { const s = T.state; return s.auto * T.speed * (G.waiting(s).length ? (s.untimed ? 0 : T.factor) : 1); }
   // One timer: a stand-in player's move, or the end of the countdown (kept from when it started).
   function pump() {
     clearTimeout(timer);
