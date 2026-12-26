@@ -97,6 +97,12 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 
   T = createTable('trivia', bots(3), { rnd: seeded(2) }); s = T.state;
   T.act(1, { t: 'pick', i: s.right }); T.act(0, { t: 'pick', i: s.right }); T.act(2, { t: 'pick', i: (s.right + 1) % 4 });
   check('trivia: the faster right answer scores more', s.scores.join() === '900,1000,0', s.scores.join());
+  let seenLeft = [];
+  T = createTable('trivia', bots(3).map(x => ({ ...x, kind: 'me' })), { rnd: seeded(2), speed: 1 }, t => seenLeft.push(t.view(0).timer?.left));
+  T.pump();
+  for (const i of [0, 1, 2]) T.act(i, { t: 'pick', i: 0 });
+  check('timer: a new countdown is reported with its own time', seenLeft.at(-1) > 9000 && seenLeft.at(-1) <= 10000, String(seenLeft.at(-1)));
+  T.stop();
   T = createTable('whoami', bots(3), { rnd: seeded(4), unlimited: true, length: 'short' }); s = T.state;
   check('who am i: the category with most votes is dealt', s.phase === 'pick' && T.act(0, { t: 'pick', c: 'food' }) && T.act(1, { t: 'pick', c: 'food' }) && T.act(2, { t: 'pick', c: 'animals' }) && s.category === 'Food & drink' && s.words.every(w => WHOAMI_SETS.find(c => c.id === 'food').words.includes(w)));
   check('who am i: every category has a word for all ten players', WHOAMI_SETS.every(c => new Set(c.words).size >= 10));

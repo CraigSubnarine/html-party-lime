@@ -21,6 +21,7 @@ function render(v) {
   if (!v.timer) { timerEnd = 0; $('timer').hidden = true; }
   else if (fresh || v.step !== prev?.step || !timerEnd) { timerEnd = Date.now() + v.timer.left; timerTotal = v.timer.total; $('timer').hidden = false; }
   $('party').classList.toggle('board-game', (v.stage ?? []).some(b => b.k === 'grid')); // (25 words need the room)
+  $('party').classList.toggle('standings', (v.stage ?? []).some(b => b.standings)); // (they show the scores, so the names make way)
   $('party').classList.toggle('drawing', v.ctrl?.kind === 'draw');
   $('players').classList.toggle('many', v.players.length > 5);
   drawTurn(v);
@@ -182,7 +183,8 @@ function drawCtrl(v) {
   if (c.kind === 'choose') {
     const opts = text('div', `opts${c.options.length <= 4 && c.options.every(o => o.label.length <= 14) ? ' two' : c.options.length > 4 ? ' many' : ''}`);
     for (const o of c.options) {
-      const b = text('button', '', o.label);
+      const b = text('button', o.tone ?? '', o.label);
+      if (o.mark) { const m = text('i', 'mark', o.mark); m.setAttribute('aria-hidden', 'true'); b.prepend(m); }
       b.addEventListener('click', () => { for (const x of opts.children) x.disabled = true; b.classList.add('picked'); sfx.send(); send({ t: c.t, [c.field]: o.value }); });
       opts.append(b);
     }

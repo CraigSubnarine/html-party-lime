@@ -296,6 +296,15 @@
   #party.typing .tally .count { padding: 2px; }
   #party.typing .tally .count strong { font-size: 1.2rem; }
   #party.typing .tally .count small { display: none; }
+  /* Trivia's four answers: a colour and a shape each. */
+  #ctrl .opts button.a0, #ctrl .opts button.a1, #ctrl .opts button.a2, #ctrl .opts button.a3 { display: flex; align-items: center; gap: 8px; text-align: left; color: #fff; border: 2px solid #ffffff40; min-height: 68px; }
+  #ctrl .opts button.a0 { background: #c8323c; } #ctrl .opts button.a1 { background: #1f66c4; } #ctrl .opts button.a2 { background: #9a6410; } #ctrl .opts button.a3 { background: #1f7d46; }
+  #party.standings:not(.bigscreen) #players { display: none; }
+  .count.a0 { background: #c8323c; } .count.a1 { background: #1f66c4; } .count.a2 { background: #9a6410; } .count.a3 { background: #1f7d46; }
+  .tally .count.right, .tally .count.right.none { opacity: 1; box-shadow: 0 0 0 3px var(--gold); }
+  #ctrl .opts .mark { flex: none; font-style: normal; font-size: 1.4rem; }
+  #ctrl .opts button.picked[class*="a"] { border-color: #fff; box-shadow: 0 0 0 3px var(--gold); }
+  #ctrl .opts button[class*="a"]:disabled:not(.picked) { opacity: .4; }
 </style>
 </head>
 <body>

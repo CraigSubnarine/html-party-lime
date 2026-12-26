@@ -19,6 +19,9 @@ function tvDeck(seen, rnd) {
   return [...shuffle(TRIVIA.filter(q => old.has(q[0])), rnd), ...order.reverse()];
 }
 
+// Each of the four answers has its own colour and shape, so you can find it at a glance.
+const TV_MARKS = ['▲', '◆', '●', '■'];
+
 GAMES.trivia = {
   id: 'trivia', name: 'Trivia race', min: 2, max: 10,
   blurb: 'Quick-fire general knowledge. Right answers score, fast ones score more.',
@@ -64,11 +67,11 @@ GAMES.trivia = {
     const reveal = s.phase === 'reveal';
     let stage, ctrl = null;
     if (!reveal) {
-      stage = [{ k: 'prompt', text: s.q, sub: 'Answer fast!' }, ...(me < 0 ? [{ k: 'list', items: s.options.map(text => ({ text })) }] : [])];
-      if (me >= 0) ctrl = s.picks[me] != null ? { kind: 'wait', text: 'Locked in. Waiting for the others...' } : { kind: 'choose', t: 'pick', field: 'i', options: s.options.map((label, value) => ({ label, value })) };
+      stage = [{ k: 'prompt', text: s.q, sub: 'Answer fast!' }, ...(me < 0 ? [{ k: 'list', items: s.options.map((o, k) => ({ text: `${TV_MARKS[k]} ${o}` })) }] : [])];
+      if (me >= 0) ctrl = s.picks[me] != null ? { kind: 'wait', text: 'Locked in. Waiting for the others...' } : { kind: 'choose', t: 'pick', field: 'i', options: s.options.map((label, value) => ({ label, value, mark: TV_MARKS[value], tone: `a${value}` })) };
     } else {
       const mine = me >= 0 ? (s.picks[me] === s.right ? { head: 'CORRECT!', tone: 'yes' } : { head: s.picks[me] == null ? 'TOO SLOW!' : 'WRONG!', tone: 'no' }) : { head: s.options[s.right], tone: 'yes' };
-      stage = [{ k: 'prompt', text: s.q, sub: `The answer: ${s.options[s.right]}` }, { k: 'tally', ...mine, items: s.options.map((o, k) => ({ label: o, tone: k === s.right ? 'yes' : 'no', n: s.picks.filter(p => p === k).length, names: s.names.filter((_, v) => s.picks[v] === k) })) }];
+      stage = [{ k: 'prompt', text: s.q, sub: `The answer: ${s.options[s.right]}` }, { k: 'tally', ...mine, items: s.options.map((o, k) => ({ label: `${TV_MARKS[k]} ${o}${k === s.right ? ' ✓' : ''}`, tone: `a${k}${k === s.right ? ' right' : ''}`, n: s.picks.filter(p => p === k).length, names: s.names.filter((_, v) => s.picks[v] === k) })) }, tvStandings(s, me)];
       if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next question', move: { t: 'ready' }, primary: true }] };
     }
     return {
@@ -83,6 +86,12 @@ GAMES.trivia = {
   },
 };
 
+// Where everyone stands, between questions: the top five, and you if you're further down.
+function tvStandings(s, me) {
+  const all = s.names.map((_, i) => i).sort((a, b) => s.scores[b] - s.scores[a]);
+  const place = i => 1 + all.filter(j => s.scores[j] > s.scores[i]).length; // (equal scores share a place)
+  return { k: 'list', title: 'Standings', standings: true, items: all.filter((i, k) => k < 5 || i === me).map(i => ({ text: `${place(i)}. ${i === me ? 'You' : s.names[i]}`, tag: `${s.scores[i]}${s.gain[i] ? ` (+${s.gain[i]})` : ''}`, hl: i === me })) };
+}
 function tvRound(s) {
   s.auto = null;
   if (s.round >= s.rounds) {
@@ -107,5 +116,5 @@ function tvRound(s) {
 function tvReveal(s) {
   s.gain.forEach((g, i) => { s.scores[i] += g; });
   s.phase = 'reveal';
-  countdown(s, 8000);
+  countdown(s, 10000); // (time to see the standings)
 }

@@ -58,7 +58,8 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     stop() { clearTimeout(timer); T.paused = true; },
     resume() { T.paused = false; pump(); },
   };
-  function changed() { onChange(T); pump(); }
+  function changed() { arm(); onChange(T); pump(); } // (armed first, so the screens get the new countdown's time)
+  function arm() { const s = T.state; if (s.auto != null && s.tick !== tick && !s.over) { tick = s.tick; due = length() ? Date.now() + length() : 0; } else if (s.auto == null) { tick = null; due = 0; } }
   // How long this countdown runs. The Timer setting only changes the ones someone has to act in; a pause to show a
   // result always ends by itself. 0: no limit.
   function length() { const s = T.state; return s.auto * T.speed * (G.waiting(s).length ? (s.untimed ? 0 : T.factor) : 1); }
@@ -67,8 +68,7 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     clearTimeout(timer);
     const s = T.state;
     if (T.paused || s.over) return;
-    if (s.auto != null && s.tick !== tick) { tick = s.tick; due = length() ? Date.now() + length() : 0; }
-    if (s.auto == null) { tick = null; due = 0; }
+    arm();
     const b = G.waiting(s).find(T.isBot);
     if (b != null) {
       timer = setTimeout(() => {
