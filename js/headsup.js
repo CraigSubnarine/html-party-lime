@@ -71,8 +71,11 @@ function headsShow() {
   $('hWord').textContent = heads.words[heads.at];
   $('hScore').textContent = `${heads.score} ✓`;
 }
+// The feedback form (js/arcade.js) is open: the clock and the tilting wait for it.
+const reporting = () => !!document.getElementById('arcade-suggest')?.open;
 function headsTick() {
   if (!heads.playing) return;
+  if (reporting()) { heads.end += 200; heads.timer = setTimeout(headsTick, 200); return; }
   const left = Math.max(0, heads.end - Date.now());
   $('hTime').textContent = left === Infinity ? '' : `${Math.ceil(left / 1000)}`;
   if (left <= 0) return headsDone();
@@ -81,7 +84,7 @@ function headsTick() {
 }
 // A word answered: got it (right) or passed. A short flash, then the next word.
 function headsMark(right) {
-  if (!heads.playing || heads.busy) return;
+  if (!heads.playing || heads.busy || reporting()) return;
   heads.busy = true;
   heads.log.push({ word: heads.words[heads.at], right });
   if (right) heads.score++;
