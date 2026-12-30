@@ -307,6 +307,31 @@
   /* The host's Start stays on screen however long the list of players is. */
   #lobby #dealBtn { position: sticky; bottom: 0; z-index: 2; flex: none; box-shadow: 0 -10px 18px #0007; }
   #lobby #dealBtn:disabled { opacity: 1; filter: grayscale(.7) brightness(.8); }
+  /* Quick Sketch: guesses as they come in, and the artist's pad. */
+  .prompt.small { margin-top: 10px; } .prompt.small h2 { font-size: 1rem; color: var(--muted); } .prompt.small p { font-size: 1rem; color: var(--text); font-weight: 700; }
+  .plist.chat { padding: 4px 8px; } .plist.chat ul { gap: 0; } .plist.chat li { padding: 1px 8px; } .plist.chat .what { font-size: .92rem; }
+  .plist li.out .what { text-decoration: line-through; opacity: .6; }
+  .page.live .art { width: min(100%, 420px, 46vh); } #party.bigscreen .page.live .art { width: min(56vh, 60vw); } #party.bigscreen #stage > .plist.chat { flex: 0 1 28vw; } #party.bigscreen .plist.chat .what { font-size: 1.3rem; }
+  /* Word Grid: the letters, the word so far and what you've found. */
+  .letters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; width: min(100%, 340px, calc(var(--vh, 100dvh) * .46)); margin: 0 auto; padding: 9px; border-radius: 18px; background: #1b0f3d; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .letters .tile { aspect-ratio: 1; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 14px; background: linear-gradient(#fffdf4, #efe2c4); color: #24123e; font: clamp(1.4rem, 8vw, 2.2rem)/1 "Lilita One", sans-serif; box-shadow: 0 4px 0 #bba878; }
+  .letters .tile.on { background: var(--lime); box-shadow: 0 2px 0 #6f9a1c; transform: translateY(2px); } .letters .tile.last { background: var(--gold); box-shadow: 0 2px 0 #a8841c; }
+  .letters.live .tile { cursor: pointer; pointer-events: none; } .letters.live { cursor: pointer; }
+  #ctrl .spell { min-height: 2.1rem; margin: 0; text-align: center; font: 1.7rem/2.1rem "Lilita One", sans-serif; letter-spacing: .06em; color: var(--gold); }
+  #ctrl .quiet { background: none; border-color: transparent; color: var(--muted); min-height: 44px; font-size: .92rem; }
+  .words .note { margin: 0 0 6px; text-align: center; font-weight: 800; color: var(--muted); } .words .note.yes { color: var(--lime); } .words .note.no { color: #ffb3a8; }
+  .words .found { touch-action: pan-y; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-height: 5.6rem; overflow-y: auto; } .words .found span { padding: 2px 10px; border-radius: 99px; background: var(--panel2); font-weight: 800; }
+  #party.bigscreen #stage > .letters { flex: none; width: min(50vh, 50vw); } #party.bigscreen .letters .tile { font-size: 6.4vh; }
+  @media (max-height: 640px) { #party:not(.bigscreen):has(.letters.live) #players { display: none; } .letters.live { width: min(100%, 300px, calc(var(--vh, 100dvh) * .44)); padding: 7px; gap: 6px; } .words .found { max-height: 2.1rem; } #ctrl:has(.letters) { gap: 5px; } }
+  /* Categories: the letter, the list to fill in and everyone's answers. */
+  .theletter { display: flex; align-items: center; justify-content: center; gap: 12px; } .theletter b { display: grid; place-items: center; width: 64px; height: 64px; flex: none; border-radius: 18px; background: var(--gold); color: #3a2200; font: 2.8rem/1 "Lilita One", sans-serif; } .theletter p { margin: 0; font-weight: 800; color: var(--muted); }
+  .bigscreen .theletter b { width: 22vh; height: 22vh; font-size: 17vh; } .bigscreen .theletter p { font-size: 1.8rem; }
+  #ctrl .fields { touch-action: pan-y; display: flex; flex-direction: column; gap: 7px; max-height: calc(var(--vh, 100dvh) - 190px); overflow-y: auto; } #ctrl .fields label { display: grid; gap: 2px; font-weight: 800; } #ctrl .fields label span { font-size: .92rem; color: var(--muted); } #ctrl .fields input { width: 100%; min-height: 44px; }
+  #ctrl .fields label.bad input { border-color: #ff8a7a; } #ctrl .fields label.bad span::after { content: " (wrong letter)"; color: #ffb3a8; } #ctrl .fields button { position: sticky; bottom: 0; flex: none; }
+  #ctrl .judge { touch-action: pan-y; display: flex; flex-direction: column; gap: 6px; max-height: calc(var(--vh, 100dvh) * .5); overflow-y: auto; } #ctrl .judge button { display: flex; align-items: baseline; gap: 8px; min-height: 48px; padding: 8px 12px; text-align: left; flex: none; } #ctrl .judge button:disabled { opacity: 1; background: transparent; }
+  #ctrl .judge .who { flex: none; width: 28%; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #ctrl .judge .what { flex: 1; font-size: 1.1rem; overflow-wrap: anywhere; } #ctrl .judge .tag { flex: none; font-size: .8rem; color: var(--gold); }
+  #ctrl .judge .no { border-color: #ff8a7a; background: #6a2340; } #ctrl .judge .out .what { text-decoration: line-through; opacity: .65; } #ctrl .judge.many button { min-height: 44px; padding: 5px 10px; }
+  #party.typing .theletter b { width: 38px; height: 38px; font-size: 1.6rem; border-radius: 10px; } #party.typing #ctrl .fields { max-height: calc(var(--vh, 100dvh) - 142px); }
   /* A long call-out wraps rather than running off both sides. */
   .callout { white-space: normal; width: max-content; max-width: 94vw; text-align: center; line-height: 1.15; }
   /* A full room's answers: smaller boxes, so they are all on the screen sooner. */
@@ -325,7 +350,7 @@
   #party.bigscreen.board-game #body { gap: 4px; padding: 2px 0; }
   .bigscreen .grid { gap: 6px; } .bigscreen .grid .cell { min-height: 8.4vh; }
   /* The suggestion flag (js/arcade.js): beside the pause button while you play, in the corner on menus. */
-  body { --flag-left: 10px; } body:has(#party:not([hidden])):has(#ui[hidden]) { --flag-left: calc(max(0px, 50vw - 450px) + 60px); --flag-top: -4px; }
+  body { --flag-left: 10px; } body:has(#party:not([hidden])):has(#ui[hidden]) { --flag-left: calc(max(0px, 50vw - 380px) + 60px); --flag-top: -4px; } body:has(#party.bigscreen:not([hidden])):has(#ui[hidden]) { --flag-left: calc(3vw + 52px); --flag-top: 4px; }
   #bar #pauseBtn { margin-right: 52px; }
   body:has(#heads:not([hidden])):has(#ui[hidden]) { --flag-left: 64px; }
 </style>
@@ -492,6 +517,9 @@
 <script src="js/bluff.js"></script>
 <script src="js/trivia-questions.js"></script>
 <script src="js/trivia.js"></script>
+<script src="js/sketch.js"></script>
+<script src="js/wordgrid.js"></script>
+<script src="js/categories.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/view.js"></script>

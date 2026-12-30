@@ -1,7 +1,8 @@
 // Game Night: runs one game in one room. Each game's rules are pure (js/imposter.js, ...):
 //   start(names, opts), waiting(s) (who still has to act), apply(s, seat, move) (false if not allowed),
 //   advance(s) (a countdown ran out, or a pause ended), view(s, seat) and bot(s, seat) (a stand-in player for tests).
-//   Optional: canAct(s, seat), a move nobody is waited for (a ❤ in Broken Telephone's album).
+//   Optional: load() (async, before start: the word list), quiet(move) (a move that changes no turn or timer),
+//   canAct(s, seat), a move nobody is waited for (a ❤ in Broken Telephone's album).
 // view(s, -1) is the big screen: only what the whole room may see. s.auto (ms) asks for advance(s) after that long;
 // s.tick changes when a new countdown starts, so a move in the meantime doesn't restart it. s.over ends the game.
 //
@@ -29,7 +30,7 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
     isBot: i => seats[i].kind === 'bot',
     act(i, move) {
       if (T.state.over || !(G.waiting(T.state).includes(i) || G.canAct?.(T.state, i)) || !G.apply(T.state, i, move)) return false;
-      changed();
+      if (G.quiet?.(move)) onChange(T); else changed(); // (drawing as you go: no turn or timer changes)
       return true;
     },
     view(i) {

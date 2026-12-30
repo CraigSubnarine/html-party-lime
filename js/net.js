@@ -78,7 +78,8 @@ const unseal = async (key, box) => JSON.parse(new TextDecoder().decode(await cry
 
 // ---------- The host ----------
 // ev: join(id, name) -> null to let them in, or a message saying why not; sync(id) (send them the lobby and their
-// view); move(id, move); gone(id) (left or lost); back(id). Returns { code, view(id, v), lobby(data), close() }.
+// view); move(id, move); gone(id) (left or lost); back(id). Returns { code, view(id, v), lobby(data), ink(delta),
+// close() }. ink goes to the whole room at once and isn't encrypted: everyone sees the drawing anyway.
 async function hostRoom(code, me, name, ev) {
   const { kp, pub } = await keyPair();
   const main = openChannel(`party-${code}`, me), guests = new Map(); // id -> { key, ch, n, away }
@@ -119,12 +120,13 @@ async function hostRoom(code, me, name, ev) {
     code,
     async view(id, v) { const g = guests.get(id); if (g?.ch) g.ch.send('m', await seal(g.key, { v, n: ++g.n })); },
     lobby: data => main.send('lobby', data),
+    ink: d => main.send('ink', d),
     close() { main.send('closed', {}); for (const g of guests.values()) g.ch?.close(); main.close(); },
   };
 }
 
 // ---------- A guest ----------
-// ev: lobby(data), view(v), host(here: bool), closed(reason). Resolves to { move(m), leave() } once the host lets
+// ev: lobby(data), view(v), ink(delta), host(here: bool), closed(reason). Resolves to { move(m), leave() } once the host lets
 // us in, or rejects with a message for the player.
 async function joinRoom(code, me, name, ev) {
   const { kp, pub } = await keyPair();
@@ -141,6 +143,7 @@ async function joinRoom(code, me, name, ev) {
     leave() { if (closed) return; closed = true; main.send('bye', { id: me }); ch?.close(); main.close(); },
   };
   main.on('lobby', d => ev.lobby(d));
+  main.on('ink', d => ev.ink(d));
   main.on('closed', () => { if (!closed) { room.leave(); ev.closed('The host closed the room.'); } });
   main.on('presence', () => {
     const here = main.people().some(p => p.key === host.key);

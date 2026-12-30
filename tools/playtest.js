@@ -44,7 +44,7 @@ async function solo(browser, label, opts) {
   const { page, tap, shot } = P;
   await shot(`${label}-menu.png`);
   await tap('[data-action=play]');
-  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 8);
+  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 11);
   await shot(`${label}-games.png`);
   await tap('[data-game=headsup]');
   check(`${label} On Your Head: categories to pick`, (await page.locator('#catList button').count()) >= 10);
@@ -177,11 +177,148 @@ async function room(browser, game, { bigScreen = false, guests = 2 } = {}) {
   await ctx.close();
 }
 
+// ---------- Quick Sketch, Word Grid and Categories: a real room, played with real strokes, drags and typing ----------
+async function newRoom(browser, game, { bigScreen = false, guests = 2, opts = PHONE, speed = 0.25 } = {}) {
+  const ctx = await newCtx(browser, opts, speed), q = REAL ? '' : '?net=local', touch = !!opts.hasTouch, tag = `${game}${bigScreen ? '-big' : ''}${opts === PHONE ? '' : opts.viewport.width > 1000 ? '-desktop' : '-small'}`;
+  const host = await open(ctx, q, 'Hostess', touch), others = [];
+  for (let g = 0; g < guests; g++) others.push(await open(ctx, q, ['Ann', 'Bo', 'Cy'][g], touch));
+  await host.tap('[data-action=play]'); await host.tap(`[data-game=${game}]`); await host.tap('[data-length=short]');
+  await host.shot(`room-${tag}-setup.png`);
+  await host.tap(bigScreen ? '[data-action=hostScreen]' : '[data-action=host]');
+  await host.page.waitForFunction(() => !document.getElementById('lobby').hidden, null, { timeout: 20000 });
+  const code = (await host.page.textContent('#code')).trim();
+  for (const P of others) { await P.tap('[data-action=join]'); await P.page.fill('#codeInput', code); await P.tap('[data-action=joinGo]'); await P.page.waitForFunction(() => !document.getElementById('lobby').hidden, null, { timeout: 20000 }); }
+  await host.page.waitForFunction(n => document.querySelectorAll('#seatList li').length >= n, guests + (bigScreen ? 0 : 1), { timeout: 15000 });
+  await host.tap('[data-action=deal]');
+  for (const P of [host, ...others]) await P.page.waitForFunction(() => !document.getElementById('party').hidden, null, { timeout: 15000 });
+  const players = bigScreen ? others : [host, ...others], all = [host, ...others], S = f => host.page.evaluate(f);
+  const phase = p => host.page.waitForFunction(p => lime.app.T.state.phase === p, p, { timeout: 30000 });
+  const seat = async k => players[k];
+  const ready = async () => { for (const P of players) await P.page.evaluate(() => [...document.querySelectorAll('#ctrl button.primary')].at(-1)?.click()); };
+  // Nothing wider than the screen, nothing under the bottom edge, and the controls are big enough to tap.
+  const layout = async (P, what) => {
+    const r = await P.page.evaluate(() => {
+      const c = document.getElementById('ctrl').getBoundingClientRect(), b = [...document.querySelectorAll('#ctrl button, #ctrl input')].filter(x => x.offsetHeight);
+      return { wide: document.documentElement.scrollWidth > innerWidth + 1, low: c.bottom > innerHeight + 1, small: b.filter(x => !x.closest('.tools') && x.offsetHeight < 43).map(x => x.textContent || x.placeholder), hiddenStage: (b => b.clientHeight < Math.min(60, b.scrollHeight - 2))(document.getElementById('body')), clock: document.getElementById('timer').hidden, flag: (() => { const f = [...document.querySelectorAll('body > button')].find(x => /suggest|feedback|flag/i.test(x.id + x.className + x.ariaLabel))?.getBoundingClientRect(), t = document.getElementById('ptitle').getBoundingClientRect(), p = document.getElementById('pauseBtn').getBoundingClientRect(); return !!f && (f.left < p.right - 1 || (f.right > t.left + 1 && f.left < t.right && getComputedStyle(document.getElementById('ptitle')).paddingLeft === '0px')); })() };
+    });
+    check(`${tag}: ${what} fits the screen`, !r.wide && !r.low && !r.small.length && !r.hiddenStage && !r.clock && !r.flag, JSON.stringify(r));
+  };
+  const end = async () => {
+    for (const P of all) await P.page.waitForFunction(() => !document.getElementById('over').hidden, null, { timeout: 60000 }).catch(() => {});
+    check(`${tag}: everyone gets to the results`, (await Promise.all(all.map(P => P.shown('over')))).every(Boolean));
+    await host.shot(`room-${tag}-over.png`);
+    const errs = all.flatMap(P => P.errors);
+    check(`${tag}: no page errors`, !errs.length, errs.slice(0, 3).join(' | '));
+    await ctx.close();
+  };
+  return { host, others, players, all, S, phase, seat, ready, layout, end, tag, bigScreen };
+}
+async function sketchRoom(browser, o) {
+  const R = await newRoom(browser, 'sketch', o), { host, players, S, phase, tag } = R, turns = await S(() => lime.app.T.state.turns);
+  for (let t = 0; t < turns; t++) {
+    await phase('choose');
+    const a = await S(() => lime.app.T.state.artist), A = players[a], rest = players.filter(P => P !== A);
+    await A.page.waitForSelector('#ctrl .opts button');
+    await A.page.click('#ctrl .opts button');
+    await A.page.waitForSelector('canvas.pad');
+    const box = await A.page.locator('canvas.pad').boundingBox(), m = A.page.mouse, at = (x, y) => m.move(box.x + box.width * x, box.y + box.height * y);
+    await at(0.25, 0.3); await m.down(); for (let k = 0; k <= 20; k++) await at(0.5 + 0.25 * Math.cos(k / 3.2), 0.45 + 0.25 * Math.sin(k / 3.2)); await m.up();
+    await A.page.locator('#ctrl .tools .sw').nth(3).click();
+    await A.page.click('[data-tool=rect]');
+    await at(0.2, 0.75); await m.down(); await at(0.8, 0.9); await m.up();
+    await A.page.click('[data-tool=pen]');
+    await at(0.4, 0.4); await m.down(); await at(0.45, 0.42); await at(0.6, 0.41); await m.up();
+    if (t === 1) { await A.page.waitForTimeout(500); await A.page.locator('.tools .more button', { hasText: 'Undo' }).click(); }
+    await A.page.waitForTimeout(600);
+    const want = await S(() => JSON.stringify(skArt(lime.app.T.state))), got = await Promise.all([...rest, ...(R.bigScreen ? [host] : [])].map(P => P.page.evaluate(() => JSON.stringify(skArt(lime.app.ink)))));
+    check(`${tag}: turn ${t + 1}: the drawing appears on every other screen as it's drawn`, want.length > 60 && got.every(g => g === want), `${want.length} / ${got.map(g => g.length)}`);
+    if (t === 0) {
+      const lost = rest.at(-1); // (a phone that missed a bit asks for all of it)
+      await lost.page.evaluate(() => { lime.app.ink.art = []; });
+      await at(0.1, 0.1); await m.down(); await at(0.2, 0.15); await at(0.3, 0.1); await m.up();
+      await A.page.waitForTimeout(1800);
+      if (!R.bigScreen || lost !== host) check(`${tag}: a phone that missed something catches up`, (await lost.page.evaluate(() => JSON.stringify(lime.app.ink.art))) === (await S(() => JSON.stringify(lime.app.T.state.art))));
+    }
+    const word = await S(() => lime.app.T.state.word);
+    check(`${tag}: turn ${t + 1}: nobody guessing can read the word`, (await Promise.all(rest.map(P => P.page.evaluate(() => document.getElementById('party').innerText)))).every(x => !new RegExp(`\\b${word}\\b`, 'i').test(x)));
+    await rest[0].page.fill('#ctrl .write input', 'a wrong guess'); await rest[0].page.press('#ctrl .write input', 'Enter');
+    await rest[0].page.waitForSelector('.plist.chat');
+    check(`${tag}: turn ${t + 1}: you can guess again straight away`, await rest[0].page.evaluate(() => !document.querySelector('#ctrl .write input').disabled && !document.querySelector('#ctrl .write input').value));
+    if (t === 0) { await A.shot(`room-${tag}-artist.png`); await rest[0].shot(`room-${tag}-guess.png`); await R.layout(A, 'the artist'); await R.layout(rest[0], 'guessing'); if (R.bigScreen) await host.shot(`room-${tag}-tv.png`); }
+    for (const P of rest) { await P.page.fill('#ctrl .write input', word); await P.page.press('#ctrl .write input', 'Enter'); }
+    await phase('reveal'); await players[0].page.waitForTimeout(200);
+    if (t === 0) await rest[0].shot(`room-${tag}-reveal.png`);
+    await R.ready();
+  }
+  await R.end();
+}
+async function gridRoom(browser, o) {
+  const R = await newRoom(browser, 'wordgrid', o), { host, players, S, phase, tag } = R;
+  for (let r = 1; r <= 2; r++) {
+    await host.page.waitForFunction(r => lime.app.T.state.round === r && lime.app.T.state.phase === 'hunt', r, { timeout: 40000 });
+    const words = await S(() => lime.app.T.state.all.filter(w => WG_COMMON.has(w) && w.length >= 4).slice(0, 12));
+    for (const [k, P] of players.entries()) {
+      await P.page.waitForSelector('#ctrl .letters');
+      for (const w of [words[0], words[k + 1], ...(k ? [] : words.slice(6))]) {
+        const path = await P.page.evaluate(w => wgPath(lime.app.view.ctrl.letters, w), w), spots = await P.page.evaluate(p => p.map(i => { const r = document.querySelectorAll('#ctrl .tile')[i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }), path);
+        if (w === words[k + 1]) for (const [x, y] of [...spots, spots.at(-1)]) await P.page.mouse.click(x, y); // tapped one by one, the last one twice
+        else { await P.page.mouse.move(...spots[0]); await P.page.mouse.down(); for (const [x, y] of spots.slice(1)) await P.page.mouse.move(x, y, { steps: 6 }); if (r === 1 && !k && w === words[0]) await P.shot(`room-${tag}-drag.png`); await P.page.mouse.up(); }
+      }
+    }
+    await host.page.waitForTimeout(300);
+    const found = await S(() => lime.app.T.state.found);
+    check(`${tag}: board ${r}: dragged and tapped words arrive`, players.every((_, k) => found[k].includes(words[0]) && found[k].includes(words[k + 1])), JSON.stringify(found));
+    await players[1].page.keyboard.type('zzzz'); await players[1].page.keyboard.press('Enter');
+    await players[1].page.waitForFunction(() => /board/.test(document.querySelector('.words .note')?.textContent), null, { timeout: 4000 });
+    check(`${tag}: board ${r}: a word that isn't there is said back`, true);
+    if (r === 1) { await players[0].shot(`room-${tag}-hunt.png`); await R.layout(players[0], 'the board'); if (R.bigScreen) await host.shot(`room-${tag}-tv.png`); }
+    for (const P of players) for (let k = 0; k < 2; k++) await P.page.click('#ctrl .quiet');
+    await phase('reveal'); await players[0].page.waitForTimeout(200);
+    if (r === 1) { await players[1].shot(`room-${tag}-reveal.png`); await R.layout(players[1], 'the words found'); }
+    await R.ready();
+  }
+  await R.end();
+}
+async function categoriesRoom(browser, o) {
+  const R = await newRoom(browser, 'categories', o), { host, players, S, phase, tag } = R;
+  for (let r = 1; r <= 2; r++) {
+    await host.page.waitForFunction(r => lime.app.T.state.round === r && lime.app.T.state.phase === 'fill', r, { timeout: 40000 });
+    const l = await S(() => lime.app.T.state.letter);
+    for (const [k, P] of players.entries()) {
+      await P.page.waitForSelector('#ctrl .fields');
+      const boxes = P.page.locator('#ctrl .fields input');
+      for (let c = 0; c < 6; c++) await boxes.nth(c).fill(c === 0 ? `${l}ingo` : c === 1 && k === 1 ? '9 wrong' : c === 5 && k ? '' : `${l}${'aeiou'[k]}thing ${c}`);
+      if (r === 1 && !k) { await P.shot(`room-${tag}-form.png`); await R.layout(P, 'the form'); if (R.bigScreen) await host.shot(`room-${tag}-tv.png`); }
+      if (r === 1 || k) await P.page.click('#ctrl .fields button'); // (round 2: the first player's is sent when the time runs out)
+    }
+    await phase('judge');
+    if (r === 2) check(`${tag}: what you typed is sent when the time runs out`, await S(() => lime.app.T.state.answers[0][0].length > 3));
+    for (let c = 0; c < 6; c++) {
+      await host.page.waitForFunction(c => lime.app.T.state.at === c, c, { timeout: 20000 });
+      await players[0].page.waitForTimeout(150);
+      if (c === 1) { for (const P of players.slice(1)) await P.page.locator('#ctrl .judge button:not([disabled])').first().click(); await players[0].page.waitForTimeout(250); if (r === 1) { await players[1].shot(`room-${tag}-judge.png`); await R.layout(players[1], 'judging'); if (R.bigScreen) await host.shot(`room-${tag}-tv-judge.png`); } }
+      await R.ready();
+    }
+    await phase('total'); await players[0].page.waitForTimeout(200);
+    if (r === 1) { await players[0].shot(`room-${tag}-total.png`); check(`${tag}: the room can knock an answer out`, await S(() => lime.app.T.state.no[1].some(no => no.length > 1))); }
+    await R.ready();
+  }
+  await R.end();
+}
+
 (async () => {
   const srv = await serve(path.resolve(__dirname, '..'));
   url = srv.url;
   const browser = await chromium.launch();
   try {
+    // node tools/playtest.js old | sketch | wordgrid | categories: one part (they can run side by side)
+    const part = process.argv.slice(2).find(a => !a.startsWith('--')), SMALL = { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
+    for (const [id, play] of [['sketch', sketchRoom], ['wordgrid', gridRoom], ['categories', categoriesRoom]]) {
+      if (part && part !== id) continue;
+      await play(browser);
+      if (!REAL) { await play(browser, { bigScreen: true, guests: 3, opts: DESKTOP }); await play(browser, { opts: SMALL, guests: 2 }); }
+    }
+    if (part && part !== 'old') return;
     if (!REAL) { await solo(browser, 'phone', PHONE); await solo(browser, 'desktop', DESKTOP); }
     await room(browser, 'imposter');
     if (!REAL) await room(browser, 'whoami');
@@ -189,9 +326,10 @@ async function room(browser, game, { bigScreen = false, guests = 2 } = {}) {
     if (!REAL) await room(browser, 'picong', { bigScreen: true, guests: 3 });
     await room(browser, 'commess');
     if (!REAL) await room(browser, 'commess', { bigScreen: true, guests: 3 });
-  } catch (e) { check('playtest ran', false, e.stack); }
-  await browser.close();
-  srv.close();
-  console.log(failures.length ? `${failures.length} FAILED: ${failures.join(', ')}` : 'All playtest checks passed');
-  process.exit(failures.length ? 1 : 0);
+  } catch (e) { check('playtest ran', false, e.stack); } finally {
+    await browser.close();
+    srv.close();
+    console.log(failures.length ? `${failures.length} FAILED: ${failures.join(', ')}` : 'All playtest checks passed');
+    process.exit(failures.length ? 1 : 0);
+  }
 })();

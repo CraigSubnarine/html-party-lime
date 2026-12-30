@@ -63,7 +63,7 @@ fitScreen();
 function drawTurn(v) {
   const el = $('turn'), busy = v.players.map((p, k) => (p.waiting ? k : -1)).filter(k => k >= 0);
   const results = v.ctrl?.buttons?.every(b => b.move.t === 'ready'); // (just a Next button: nobody's turn)
-  el.hidden = !!v.over || !busy.length || !!results || v.ctrl?.kind === 'draw'; // (the pad needs the room)
+  el.hidden = !!v.over || !busy.length || !!results || ['draw', 'letters', 'form', 'judge'].includes(v.ctrl?.kind); // (these need the room)
   if (el.hidden) return;
   const mine = v.mine && v.me >= 0;
   el.className = mine ? 'mine' : '';
@@ -83,13 +83,13 @@ function drawStage(v) {
   const box = $('stage');
   box.replaceChildren();
   for (const b of v.stage ?? []) {
-    if (b.k === 'prompt') { const d = text('div', 'prompt'); d.append(text('h2', '', b.text)); if (b.sub) d.append(text('p', '', b.sub)); box.append(d); }
+    if (b.k === 'prompt') { const d = text('div', `prompt${b.small ? ' small' : ''}`); d.append(text('h2', '', b.text)); if (b.sub) d.append(text('p', '', b.sub)); box.append(d); }
     else if (b.k === 'big') { const d = text('div', 'bigword'); d.append(text('b', '', b.text)); if (b.sub) d.append(text('p', '', b.sub)); box.append(d); }
     else if (b.k === 'list') {
-      const d = text('div', `plist${b.items.length > 5 ? ' many' : ''}`), ul = document.createElement('ul');
+      const d = text('div', `plist${b.items.length > 5 ? ' many' : ''}${b.chat ? ' chat' : ''}`), ul = document.createElement('ul');
       if (b.title) d.append(text('h3', '', b.title));
       for (const it of b.items) {
-        const li = text('li', [it.hl && 'hl', it.win && 'win'].filter(Boolean).join(' '));
+        const li = text('li', [it.hl && 'hl', it.win && 'win', it.out && 'out'].filter(Boolean).join(' '));
         if (it.seat != null) li.append(text('span', 'who', who(v, it.seat)));
         li.append(text('span', 'what', it.text));
         if (it.votes?.length) li.append(text('span', 'tag', `${it.votes.length} vote${it.votes.length > 1 ? 's' : ''}`));
@@ -122,9 +122,19 @@ function drawStage(v) {
       }
       box.append(d);
     } else if (b.k === 'page') {
-      const d = text('div', `page${b.small ? ' small' : ''}`);
+      const d = text('div', `page${b.small ? ' small' : ''}${b.live != null ? ' live' : ''}`);
       if (b.cap) d.append(text('p', 'cap', b.cap));
       box.append(d);
+      if (b.live != null) { // Quick Sketch: the drawing so far; bits arrive on their own (gotInk)
+        const c = document.createElement('canvas'), mine = app.ink?.turn === b.live && app.ink.gid === v.gid;
+        c.className = 'art live';
+        c.setAttribute('role', 'img');
+        c.setAttribute('aria-label', 'The drawing so far');
+        d.append(c);
+        if (!mine) { app.ink = { gid: v.gid, turn: b.live, art: [], back: '#ffffff' }; askInk(); }
+        fitArt(c, skArt(app.ink));
+        continue;
+      }
       if (!b.d) { d.append(text('b', 'words', b.text)); continue; }
       const c = document.createElement('canvas');
       c.className = 'art';
@@ -139,6 +149,22 @@ function drawStage(v) {
         cell.addEventListener('click', () => { sfx.send(); send({ t: 'tap', i }); });
         d.append(cell);
       });
+      box.append(d);
+    } else if (b.k === 'letters') { // Word Grid on the big screen
+      const d = text('div', 'letters');
+      d.append(...b.letters.map(l => text('span', 'tile', l)));
+      box.append(d);
+    } else if (b.k === 'words') { // Word Grid: what the last word did, and the words you have
+      const d = text('div', 'words'), row = text('div', 'found');
+      const note = text('p', `note${b.note.ok ? ' yes' : b.note.n ? ' no' : ''}`, b.note.text);
+      note.setAttribute('role', 'status');
+      if (b.note.n && b.note.n !== app.wordNote) { app.wordNote = b.note.n; if (b.note.ok) sfx.pop(); else sfx.no(); }
+      row.append(...b.words.map(w => text('span', '', clean(w, false))));
+      d.append(note, row);
+      box.append(d);
+    } else if (b.k === 'letter') { // Categories: the letter
+      const d = text('div', 'theletter');
+      d.append(text('b', '', b.text), text('p', '', b.sub));
       box.append(d);
     } else if (b.k === 'scores') {
       const d = text('div', 'scores'), ol = document.createElement('ol');
@@ -155,11 +181,17 @@ function drawCtrl(v) {
   if (key === app.ctrlKey) return;
   app.ctrlKey = key;
   app.autoSend = null;
+  app.onKey = null;
+  app.padStop?.();
+  app.padStop = null;
   box.replaceChildren();
   if (!c) return;
   if (c.label) box.append(text('p', 'label', c.label));
   if (c.kind === 'wait') { box.append(text('p', `wait${c.still ? ' still' : ''}`, c.text)); return; }
   if (c.kind === 'draw') { drawPad(box, c); return; }
+  if (c.kind === 'letters') { drawLetters(box, c); return; }
+  if (c.kind === 'form') { drawForm(box, c); return; }
+  if (c.kind === 'judge') { drawJudge(box, c, v); return; }
   if (c.kind === 'write') {
     const form = document.createElement('form'), input = document.createElement('input'), go = text('button', 'primary', c.button ?? 'Send');
     form.className = 'write';
@@ -170,7 +202,7 @@ function drawCtrl(v) {
       e.preventDefault();
       const t = input.value.trim();
       if (!t && !c.optional) { input.focus(); sfx.no(); return; }
-      input.disabled = go.disabled = true;
+      if (c.again) input.value = ''; else input.disabled = go.disabled = true; // (Quick Sketch: guess again and again)
       sfx.send();
       send({ t: c.t, k: c.k, text: t });
     });
@@ -328,6 +360,18 @@ function drawPad(box, c) {
   });
   more.append(size, fillBtn, back, undo, clear);
   tools.append(kit, colours, more);
+  if (c.live) { // Quick Sketch: send what changed three times a second, and there's no Done
+    let was = [], wasBack = '#ffffff';
+    const flush = () => {
+      const m = skDiff(was, strokes, wasBack, pen.back);
+      if (!m) return;
+      was = strokes.map(st => st.slice());
+      wasBack = pen.back;
+      send({ t: 'ink', turn: c.turn, ...m });
+    };
+    const timer = setInterval(flush, 300);
+    app.padStop = () => clearInterval(timer);
+  }
   const submit = () => {
     if (sent) return;
     sent = true;
@@ -340,8 +384,116 @@ function drawPad(box, c) {
   if (c.auto) app.autoSend = submit;
   const padbox = text('div', 'padbox');
   padbox.append(pad);
-  box.append(padbox, tools, note, done);
+  box.append(padbox, tools, note, ...(c.live ? [] : [done]));
   new ResizeObserver(fit).observe(pad); // (also the first fit)
+}
+
+// Quick Sketch: a bit of the drawing arrived. If something is missing in between, ask the host for all of it.
+function gotInk(d) {
+  if (!d || !Array.isArray(d.d) || d.gid !== app.view?.gid && app.mode === 'guest') return;
+  if (app.ink?.turn !== d.turn || app.ink.gid !== d.gid) app.ink = { gid: d.gid, turn: d.turn, art: [], back: '#ffffff' };
+  if (!skInk(app.ink, d)) return askInk();
+  const c = document.querySelector('#stage canvas.live');
+  if (c) fitArt(c, skArt(app.ink));
+}
+let askedInk = 0;
+function askInk() {
+  if (app.mode !== 'guest' || Date.now() - askedInk < 1200) return;
+  askedInk = Date.now();
+  app.room.move({ t: 'inkAll' });
+}
+
+// Word Grid: drag through touching letters and let go, tap them one by one, or type.
+function drawLetters(box, c) {
+  const grid = text('div', 'letters live'), word = text('p', 'spell'), row = text('div', 'pair'), clear = text('button', '', 'Clear'), enter = text('button', 'primary', 'Enter word'), done = text('button', 'quiet', "I'm finished");
+  let path = [], typed = '', down = false, moved = false;
+  const tiles = c.letters.map((l, i) => { const t = text('button', 'tile', l); t.dataset.i = i; return t; });
+  const spelt = () => typed || path.map(i => c.letters[i]).join('').toLowerCase();
+  const show = () => {
+    const on = typed ? wgPath(c.letters, typed) ?? [] : path;
+    tiles.forEach((t, i) => { t.classList.toggle('on', on.includes(i)); t.classList.toggle('last', on.at(-1) === i); });
+    word.textContent = spelt().toUpperCase();
+    enter.disabled = spelt().length < 3;
+  };
+  const wipe = () => { path = []; typed = ''; show(); };
+  const go = () => { const w = spelt(); if (w.length >= 3) send({ t: 'word', text: w }); wipe(); };
+  // The tile under a finger: only its middle counts, so a diagonal doesn't catch the corners.
+  const under = e => tiles.findIndex(t => { const r = t.getBoundingClientRect(); return Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width * 0.44; });
+  grid.addEventListener('pointerdown', e => {
+    const i = under(e);
+    if (i < 0) return;
+    e.preventDefault();
+    try { grid.setPointerCapture(e.pointerId); } catch {}
+    down = true; moved = false; typed = '';
+    if (path.at(-1) === i && path.length > 1) { down = false; return go(); } // (the last letter again: that's the word)
+    if (path.length && !path.includes(i) && wgTouch(path.at(-1), i)) path.push(i); else path = path.length === 1 && path[0] === i ? [] : [i];
+    show();
+  });
+  grid.addEventListener('pointermove', e => {
+    if (!down) return;
+    const i = under(e);
+    if (i < 0 || i === path.at(-1)) return;
+    if (i === path.at(-2)) path.pop(); // (back over the letter before: undo)
+    else if (!path.includes(i) && (!path.length || wgTouch(path.at(-1), i))) path.push(i); else return;
+    moved = true;
+    navigator.vibrate?.(8);
+    show();
+  });
+  for (const ev of ['pointerup', 'pointercancel']) grid.addEventListener(ev, () => { if (down && moved) go(); down = false; });
+  grid.addEventListener('click', e => { const t = e.target.closest('.tile'); if (e.detail || !t) return; const i = +t.dataset.i; typed = ''; if (!path.length || (!path.includes(i) && wgTouch(path.at(-1), i))) path.push(i); else path = [i]; show(); }); // (a screen reader or the keyboard)
+  app.onKey = e => {
+    if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') go();
+    else if (e.key === 'Backspace') { typed = spelt().slice(0, -1); path = []; show(); }
+    else if (/^[a-z]$/i.test(e.key)) { typed = (spelt() + e.key.toLowerCase()).slice(0, 16); path = []; show(); }
+    else return;
+    e.preventDefault();
+  };
+  clear.addEventListener('click', wipe);
+  enter.addEventListener('click', go);
+  done.addEventListener('click', () => { if (done.dataset.sure) { done.disabled = true; return send({ t: 'done' }); } done.dataset.sure = '1'; done.textContent = 'Tap again: no more words for you'; setTimeout(() => { delete done.dataset.sure; done.textContent = "I'm finished"; }, 3000); });
+  grid.append(...tiles);
+  row.append(clear, enter);
+  box.append(word, grid, row, done);
+  show();
+}
+addEventListener('keydown', e => { if (app.onKey && $('ui').hidden && !$('party').hidden && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.tagName !== 'INPUT') app.onKey(e); });
+
+// Categories: one box for each category. Sent by itself when the time runs out.
+function drawForm(box, c) {
+  const form = document.createElement('form'), go = text('button', 'primary', c.button);
+  form.className = 'fields';
+  const bad = i => i.value.trim() && !ctBare(i.value).startsWith(c.letter.toLowerCase());
+  const inputs = c.fields.map((f, k) => {
+    const row = text('label', ''), i = document.createElement('input');
+    Object.assign(i, { type: 'text', maxLength: c.max, placeholder: `${c.letter}...`, autocomplete: 'off', enterKeyHint: k + 1 < c.fields.length ? 'next' : 'done' });
+    i.addEventListener('input', () => row.classList.toggle('bad', !!bad(i)));
+    i.addEventListener('focus', () => setTimeout(() => row.scrollIntoView({ block: 'nearest' }), 250));
+    i.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); (inputs[k + 1] ?? go).focus(); });
+    row.append(text('span', '', f), i);
+    form.append(row);
+    return i;
+  });
+  let sent = false;
+  const submit = () => { if (sent) return; sent = true; go.disabled = true; for (const i of inputs) i.disabled = true; sfx.send(); send({ t: c.t, a: inputs.map(i => i.value.trim()) }); };
+  form.addEventListener('submit', e => { e.preventDefault(); submit(); });
+  form.append(go);
+  box.append(form);
+  app.autoSend = submit;
+  if (matchMedia('(pointer: fine)').matches) inputs[0].focus({ preventScroll: true });
+}
+// Categories: everyone's answers. Tap one to say no to it, tap again to take that back.
+function drawJudge(box, c, v) {
+  const list = text('div', `judge${c.items.length > 5 ? ' many' : ''}`), next = text('button', 'primary', c.button);
+  for (const it of c.items) {
+    const b = text('button', [it.no && 'no', it.out && 'out'].filter(Boolean).join(' '));
+    b.disabled = !it.can;
+    b.setAttribute('aria-pressed', String(it.no));
+    b.append(text('span', 'who', who(v, it.seat)), text('span', 'what', it.text), text('span', 'tag', it.tag || (it.no ? 'No' : '')));
+    b.addEventListener('click', () => { sfx.send(); send({ t: 'no', i: it.i }); });
+    list.append(b);
+  }
+  next.addEventListener('click', () => { next.disabled = true; send({ t: 'ready' }); });
+  box.append(list, next);
 }
 
 function drawPlayers(v) {
