@@ -7,11 +7,11 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const LIVE = ['headsup', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia'];
+const LIVE = ['headsup', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia', 'sketch', 'wordgrid', 'categories'];
 const SOON = [];
 const TIMERS = [[0.5, 'Half time'], [1, 'Normal'], [2, 'Double time'], [0, 'No timer']];
 const timerText = t => (t === 1 || t == null ? '' : ` Timer: ${TIMERS.find(x => x[0] === t)?.[1].toLowerCase()}.`);
-const BOARD_WHAT = { headsup: 'Best On Your Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won', commess: 'Games won', signals: 'Games won', bluff: 'Games won', trivia: 'Games won' };
+const BOARD_WHAT = { headsup: 'Best On Your Head score', imposter: 'Games won', whoami: 'Games won', picong: 'Games won', commess: 'Games won', signals: 'Games won', bluff: 'Games won', trivia: 'Games won', sketch: 'Games won', wordgrid: 'Games won', categories: 'Games won' };
 const testSpeed = window.limeSpeed ?? 1; // (the playtest speeds everything up)
 const testBots = new URLSearchParams(location.search).has('bots'); // (tests: stand-in players in the lobby)
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? 'th');
@@ -173,8 +173,8 @@ function startTable(seats) {
   if (app.T.state.used) store.set(`party-seen-${app.game}`, [...store.get(`party-seen-${app.game}`, []), ...app.T.state.used].slice(-400));
   app.T.gid = `${myId}-${app.gid}`;
   showParty();
+  app.T.pump(); // (first, so the first screens show their countdown)
   onTableChange();
-  app.T.pump();
 }
 const mySeat = () => (app.bigScreen ? -1 : app.seats.findIndex(s => s.kind === 'me'));
 // The host's game changed: draw it here and send every guest their own view.
@@ -188,7 +188,16 @@ function onTableChange() {
     (T.sent ??= {})[k] = key;
     app.room.view(s.id, v).catch(() => {});
   }
+  for (const d of T.state.ink?.splice(0) ?? []) { app.room.ink({ ...d, gid: T.gid }); gotInk({ ...d, gid: T.gid }); }
   render({ ...T.view(mySeat()), gid: T.gid });
+}
+// Quick Sketch: someone missed a bit of the drawing (or came back), so everyone gets all of it, at most once a second.
+let inkAllAt = 0;
+function inkAll() {
+  const s = app.T?.state;
+  if (s?.phase !== 'draw' || !s.art || (!s.art.length && s.back === '#ffffff') || Date.now() - inkAllAt < 1000) return;
+  inkAllAt = Date.now();
+  app.room.ink({ turn: s.turn, at: 0, d: s.art, back: s.back, gid: app.T.gid });
 }
 function showParty() {
   $('party').hidden = false;
@@ -202,7 +211,7 @@ async function startHost(bigScreen) {
   try {
     app.room = await hostRoom(code, myId, myName(), {
       join: guestJoins, sync: guestSync,
-      move: (id, m) => { const k = app.seats.findIndex(s => s.id === id); if (m?.t === 'name') return renameSeat(k, m.name); if (k >= 0 && app.T) { if (m?.t === 'react') app.T.react(k, m.r); else app.T.act(k, m); } },
+      move: (id, m) => { const k = app.seats.findIndex(s => s.id === id); if (m?.t === 'name') return renameSeat(k, m.name); if (k >= 0 && app.T) { if (m?.t === 'react') app.T.react(k, m.r); else if (m?.t === 'inkAll') inkAll(); else app.T.act(k, m); } },
       gone: guestGone, back: id => { const s = app.seats.find(x => x.id === id); if (s) { s.away = false; seatsChanged(); } },
     });
   } catch (e) { banner(e.message, 'OK'); return; } finally { btn.disabled = false; btn.textContent = was; }
@@ -245,9 +254,14 @@ function seatsChanged() {
   if (app.T && app.playing) onTableChange();
   showLobby(false);
 }
-function deal() {
-  const G = GAMES[app.game];
-  if (app.seats.length < G.min) return;
+async function deal() {
+  const G = GAMES[app.game], room = app.room;
+  if (app.seats.length < G.min || app.dealing) return;
+  if (G.load) {
+    app.dealing = true;
+    try { await G.load(); } catch { return banner("Couldn't load the word list. Check your connection and try again.", 'OK'); } finally { app.dealing = false; }
+    if (app.room !== room || app.playing && !app.T?.state.over || app.seats.length < G.min) return; // (the room changed meanwhile)
+  }
   app.playing = true;
   startTable(app.seats);
   app.room.lobby(lobbyData());
@@ -319,6 +333,7 @@ async function joinGo() {
         showLobby(ended && ['join', 'over', 'lobby'].includes(currentScreen()));
       },
       view: v => { if (app.mode !== 'guest') return; if (!inGame() || v.gid !== app.view?.gid) showParty(); render(v); },
+      ink: gotInk,
       host: here => banner(here ? null : 'The host has dropped out. Waiting for them to come back...'),
       closed: reason => { toMenu(); banner(reason, 'OK'); },
     });

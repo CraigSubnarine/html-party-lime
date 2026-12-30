@@ -8,8 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia-questions', 'trivia']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia-questions', 'trivia', 'sketch', 'wordgrid', 'categories']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
+wgLoad(fs.readFileSync(path.join(root, 'words', 'en.txt'), 'utf8'));
 let failures = 0;
 const check = (name, ok, detail = '') => {
   if (!ok) failures++;
@@ -27,7 +28,7 @@ check('content: every category has words, every word list is clean of repeats', 
 // Craig (2026-12-21): plain English, no Trini slang or local references, except the opt-in Trinidad & Tobago category.
 const LOCAL = /\b(trini\w*|trinidad|tobago|tanty|steups|fete|lime|liming|maxi|soca|doubles|pelau|roti|callaloo|j'ouvert|carnival|panorama|moko|jumbie|picong|commess|mamaguy|yuh|doh|wha|wine|wining|maracas|aloo|pastelle|sorrel|soucouyant|douen|papa bois|anansi|calypso|kaiso|parang|bacchanal|tabanca|ibis|savannah|lara|machel|sparrow|kitchener|steelpan|panman)\b/i;
 const texts = [...CATEGORIES.filter(c => c.id !== 'trinidad').flatMap(c => [c.name, ...c.words]), ...WHOAMI, ...WHOAMI_ADULTS, ...PROMPTS, ...PROMPTS_ADULTS, ...COMMESS_STARTS, ...COMMESS_STARTS_ADULTS,
-  ...PC_SAMPLES, ...CM_GUESSES, ...SG_WORDS, ...BLUFFS.flat(), ...TRIVIA.flat(), ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
+  ...PC_SAMPLES, ...CM_GUESSES, ...SG_WORDS, ...SK_WORDS, ...CT_CATEGORIES, ...BLUFFS.flat(), ...TRIVIA.flat(), ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
 check('content: plain English (Trinidad & Tobago only in its own category)', !texts.some(t => LOCAL.test(t)), texts.filter(t => LOCAL.test(t)).slice(0, 5).join(' | '));
 check('content: enough prompts for a full Punchline game of 10', PROMPTS.length >= 10 * 2 + 1 && new Set(PROMPTS).size === PROMPTS.length);
 
@@ -40,11 +41,14 @@ const secretsLeak = T => {
     if (g === 'whoami') for (let k = 0; k < s.names.length; k++) if (!s.solved[k] && (k === me || me === -1) && v.includes(`"text":"${shown(s.words[k])}"`)) return `seat ${me} sees ${k}'s word`;
     if (g === 'signals' && s.phase !== 'end' && (me < 0 || me !== sgSignaller(s, sgTeam(me))) && JSON.parse(v).stage[1].cells.some(c => !c.open && c.colour != null)) return `seat ${me} sees the key`;
     if (g === 'picong' && s.phase === 'vote' && JSON.parse(v).stage.some(b => b.items?.some(it => it.seat != null))) return 'names shown before the reveal';
+    if (g === 'sketch' && s.phase === 'draw' && me !== s.artist && s.gain[me] == null && new RegExp(`\\b${s.word}\\b`, 'i').test(v)) return `seat ${me} sees the word`;
+    if (g === 'wordgrid' && s.phase === 'hunt') { const seen = JSON.parse(v).stage.find(b => b.words)?.words ?? []; if (seen.some(w => !s.found[me].includes(w))) return `seat ${me} sees other players' words`; }
+    if (g === 'categories' && s.phase === 'fill' && s.answers.some((a, k) => k !== me && a?.some(x => x && v.includes(`"${x}"`)))) return `seat ${me} sees answers early`;
     if (g === 'commess' && CM_TIME[s.phase] && JSON.parse(v).stage.filter(b => b.k === 'page').length > (me < 0 ? 0 : 1)) return `seat ${me} sees other pages in ${s.phase}`;
   }
   return null;
 };
-for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia']) for (const n of g === 'signals' ? [4, 5, 8, 10] : [3, 5, 8, 10]) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia', 'sketch', 'wordgrid', 'categories']) for (const n of g === 'signals' ? [4, 5, 8, 10] : [3, 5, 8, 10]) {
   let err = null, leak = null, moves = 0;
   const won = Array(n).fill(0);
   for (let m = 0; m < N && !err; m++) {
@@ -61,7 +65,7 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 
   check(`${g} with ${n}: secrets stay secret`, !leak, leak ?? '');
 }
 // The countdowns: nobody does anything and every game still ends.
-for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia']) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia', 'sketch', 'wordgrid', 'categories']) {
   const T = createTable(g, ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(5), length: 'short' });
   let k = 0;
   while (!T.state.over && k++ < 500) { if (T.state.auto == null) break; T.G.advance(T.state); }
@@ -120,6 +124,64 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 
   T = createTable('imposter', bots(3), { rnd: seeded(1), timer: 2, speed: 1 }); T.seats.forEach(x => { x.kind = 'me'; }); T.pump();
   check('timer: double time doubles it', T.view(0).timer?.total === 90000, JSON.stringify(T.view(0).timer));
   T.stop();
+}
+// ---------- Quick Sketch, Word Grid and Categories by hand ----------
+{
+  const me = n => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, kind: 'me' }));
+  check('sketch: enough words, no repeats', SK_WORDS.length >= 200 && new Set(SK_WORDS).size === SK_WORDS.length, String(SK_WORDS.length));
+  let T = createTable('sketch', me(4), { rnd: seeded(2), length: 'short' }), s = T.state;
+  const a = s.artist, [x, y, z] = [0, 1, 2, 3].filter(i => i !== a);
+  check('sketch: only the artist picks the word', !T.act(x, { t: 'pick', i: 0 }) && T.act(a, { t: 'pick', i: 1 }) && s.phase === 'draw');
+  const tick = s.tick, ink = (i, m) => T.act(i, { t: 'ink', turn: s.turn, back: '#ffffff', ...m });
+  check('sketch: only the artist draws, and drawing keeps the timer', !ink(x, { at: 0, d: [[0, 1, 1, 1]] }) && ink(a, { at: 0, d: [[0, 1, 1, 1]] }) && ink(a, { at: 0, k0: 4, d: [[0, 1, 9, 9]] }) && s.art.length === 1 && s.art[0].join() === '0,1,1,1,9,9' && s.tick === tick);
+  check('sketch: bits that do not fit or are unsafe are refused', !ink(a, { at: 5, d: [[0, 1, 1, 1]] }) && !ink(a, { at: 1, d: [['red', 1, 1, 1]] }) && !ink(a, { at: 0, k0: 99, d: [[0, 1, 9, 9]] }) && !ink(a, { at: 0, d: [], back: 'url(x)' }));
+  // Whatever the artist does, the bits rebuild the same drawing on another phone.
+  const rnd = seeded(8), far = { art: [], back: '#ffffff' }, now = [];
+  let was = [], back = '#ffffff', wasBack = back, ok = true;
+  for (let k = 0; k < 400; k++) {
+    const r = rnd(), p = () => Math.floor(rnd() * 600);
+    if (r < 0.45 && now.length && typeof now.at(-1)[2] !== 'string') now.at(-1).push(p(), p());
+    else if (r < 0.6) now.push([k % 9, 1, p(), p()]);
+    else if (r < 0.7) now.push([1, 1, 'rect', 0, p(), p(), p(), p()]);
+    else if (r < 0.8 && typeof now.at(-1)?.[2] === 'string') now.at(-1)[6] = p();
+    else if (r < 0.9) now.pop();
+    else if (r < 0.92) now.length = 0;
+    else back = r < 0.96 ? '#ff0000' : '#ffffff';
+    if (rnd() < 0.5) continue;
+    const m = skDiff(was, now, wasBack, back);
+    if (m) ok = ok && skInk(far, skDelta({ ...JSON.parse(JSON.stringify(m)), turn: 1 }));
+    was = now.map(st => [...st]); wasBack = back;
+    ok = ok && JSON.stringify(far) === JSON.stringify({ art: now, back });
+  }
+  check('sketch: the drawing sent in bits is the same drawing', ok);
+  T.act(x, { t: 'guess', text: `a big ${s.word}` }); T.act(y, { t: 'guess', text: 'zzzz' });
+  check('sketch: first right guess 500, artist 100, a wrong guess can try again', s.gain[x] === 500 && s.gain[a] === 100 && T.G.waiting(s).includes(y) && !T.G.waiting(s).includes(x));
+  T.act(z, { t: 'guess', text: s.word }); T.act(y, { t: 'guess', text: s.word });
+  check('sketch: it ends when everyone has it', s.phase === 'reveal' && s.scores[z] === 400 && s.scores[y] === 300 && s.scores[a] === 300);
+  const L = ['C', 'A', 'T', 'S', 'Qu', 'I', 'Z', 'E', 'R', 'O', 'N', 'D', 'M', 'U', 'L', 'P'];
+  check('word grid: words run through touching letters, none twice, Qu is one tile', wgPath(L, 'cat')?.join() === '0,1,2' && wgPath(L, 'quiz')?.join() === '4,5,6' && !wgPath(L, 'car') && !wgPath(L, 'tat') && wgPath(L, 'cats'));
+  check('word grid: a real dictionary, British spelling too', WG_WORDS.size > 100000 && ['colour', 'color', 'favourite', 'quiz'].every(w => WG_WORDS.has(w)) && !WG_WORDS.has('zzz') && WG_COMMON.has('house') && !WG_COMMON.has('aa'));
+  const t0 = Date.now(), boards = Array.from({ length: 12 }, (_, k) => wgBoard(seeded(k + 1)));
+  check('word grid: every board has plenty of everyday words', boards.every(b => b.easy >= 40), `${boards.map(b => b.easy)} in ${Math.round((Date.now() - t0) / 12)} ms each`);
+  for (const shared of [false, true]) {
+    T = createTable('wordgrid', me(2), { rnd: seeded(1), length: 'short', shared }); s = T.state; s.letters = L;
+    for (const w of ['cat', 'quiz', 'cat', 'zzz', 'car']) T.act(0, { t: 'word', text: w });
+    T.act(1, { t: 'word', text: 'CAT' }); T.act(0, { t: 'done' }); T.act(1, { t: 'done' });
+    check(`word grid: shared words ${shared ? 'score with the setting on' : 'cancel out'}`, s.found[0].join() === 'cat,quiz' && s.scores.join() === (shared ? '200,100' : '100,0'), s.scores.join());
+  }
+  check('categories: enough, no repeats', CT_CATEGORIES.length >= CT_SIZE * 8 && new Set(CT_CATEGORIES).size === CT_CATEGORIES.length);
+  T = createTable('categories', me(3), { rnd: seeded(1), length: 'short' }); s = T.state; s.letter = 'B';
+  T.act(0, { t: 'answers', a: ['The Bat', 'bee', 'bun', 'cat', '', 'bin'] });
+  T.act(1, { t: 'answers', a: ['bat!', 'bear', 'bus', 'dog', '', 5] });
+  T.act(2, { t: 'answers', a: 'junk' });
+  check('categories: a junk form is refused', s.phase === 'fill' && T.act(2, { t: 'answers', a: [] }) && s.phase === 'judge');
+  const next = () => { for (const i of [0, 1, 2]) T.act(i, { t: 'ready' }); };
+  next(); // 1: the same answer, 50 each
+  check('categories: nobody can knock out their own', !T.act(0, { t: 'no', i: 0 }));
+  T.act(1, { t: 'no', i: 0 }); T.act(2, { t: 'no', i: 0 }); T.act(2, { t: 'no', i: 1 }); next(); // 2: bee is out, bear stays
+  T.act(1, { t: 'no', i: 0 }); T.act(1, { t: 'no', i: 0 }); next(); // 3: a no taken back
+  next(); next(); next(); // 4: the wrong letter, 5: empty, 6: bin
+  check('categories: 100 alone, 50 shared, out or the wrong letter is nothing', s.phase === 'total' && s.scores.join() === '250,250,0', `${s.phase} ${s.scores}`);
 }
 // ---------- Broken Telephone by hand ----------
 {
