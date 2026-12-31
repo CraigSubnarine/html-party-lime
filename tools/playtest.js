@@ -44,7 +44,7 @@ async function solo(browser, label, opts) {
   const { page, tap, shot } = P;
   await shot(`${label}-menu.png`);
   await tap('[data-action=play]');
-  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 11);
+  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 12);
   await shot(`${label}-games.png`);
   await tap('[data-game=headsup]');
   check(`${label} On Your Head: categories to pick`, (await page.locator('#catList button').count()) >= 10);
@@ -117,7 +117,7 @@ async function room(browser, game, { bigScreen = false, guests = 2 } = {}) {
   const q = REAL ? '?bots=1' : '?net=local&bots=1', ctx = await newCtx(browser, PHONE, 0.08), tag = `room ${game}${bigScreen ? ' on a big screen' : ''}${REAL ? ' (real)' : ''}`;
   const host = await open(ctx, q, 'Hostess', true);
   const others = [];
-  for (let g = 0; g < guests; g++) others.push(await open(ctx, q, ['Ann', 'Bo', 'Cy'][g], true));
+  for (let g = 0; g < guests; g++) others.push(await open(ctx, q, ['Ann', 'Bo', 'Cy', 'Di'][g], true));
   await host.tap('[data-action=play]');
   await host.tap(`[data-game=${game}]`);
   await host.tap('[data-length=short]');
@@ -181,7 +181,7 @@ async function room(browser, game, { bigScreen = false, guests = 2 } = {}) {
 async function newRoom(browser, game, { bigScreen = false, guests = 2, opts = PHONE, speed = 0.25 } = {}) {
   const ctx = await newCtx(browser, opts, speed), q = REAL ? '' : '?net=local', touch = !!opts.hasTouch, tag = `${game}${bigScreen ? '-big' : ''}${opts === PHONE ? '' : opts.viewport.width > 1000 ? '-desktop' : '-small'}`;
   const host = await open(ctx, q, 'Hostess', touch), others = [];
-  for (let g = 0; g < guests; g++) others.push(await open(ctx, q, ['Ann', 'Bo', 'Cy'][g], touch));
+  for (let g = 0; g < guests; g++) others.push(await open(ctx, q, ['Ann', 'Bo', 'Cy', 'Di'][g], touch));
   await host.tap('[data-action=play]'); await host.tap(`[data-game=${game}]`); await host.tap('[data-length=short]');
   await host.shot(`room-${tag}-setup.png`);
   await host.tap(bigScreen ? '[data-action=hostScreen]' : '[data-action=host]');
@@ -279,6 +279,38 @@ async function gridRoom(browser, o) {
   }
   await R.end();
 }
+async function charadesRoom(browser, o) {
+  const R = await newRoom(browser, 'charades', o), { host, players, S, phase, tag } = R, turns = await S(() => lime.app.T.state.turns);
+  for (let t = 1; t <= turns; t++) {
+    await host.page.waitForFunction(t => lime.app.T.state.round === t && lime.app.T.state.phase === 'ready', t, { timeout: 40000 });
+    const a = await S(() => lime.app.T.state.actor), A = players[a], rest = [...players.filter(P => P !== A), ...(R.bigScreen ? [host] : [])];
+    await A.page.waitForFunction(() => /ready/.test(document.querySelector('#ctrl button.primary')?.textContent));
+    if (t === 1) await A.shot(`room-${tag}-ready.png`);
+    await A.page.click('#ctrl button.primary');
+    await A.page.waitForSelector('#ctrl .huge');
+    for (let k = 0; k < 4; k++) {
+      const word = await S(() => lime.app.T.state.card.word);
+      if (!k) {
+        check(`${tag}: turn ${t}: only the actor sees the word`, (await A.page.textContent('#stage')).includes(word) && (await Promise.all(rest.map(P => P.page.evaluate(() => JSON.stringify(lime.app.view))))).every(x => /charades/.test(x) && !x.includes(`"${word}"`)));
+        if (t === 1) { await S(() => { lime.app.T.state.card = CH_WORDS.find(w => /Caribbean/.test(w.word)); onTableChange(); }); await A.page.waitForTimeout(300); await A.shot(`room-${tag}-actor.png`); await R.layout(A, 'the actor'); }
+      }
+      await A.page.waitForTimeout(550);
+      if (k === 2) await A.page.locator('#ctrl button', { hasText: 'Pass' }).click();
+      else { const b = await A.page.locator('#ctrl .huge').boundingBox(); await A.page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2, { delay: 30 }); } // (a double tap)
+      await host.page.waitForFunction(k => lime.app.T.state.log.length > k, k, { timeout: 4000 });
+    }
+    await A.page.waitForTimeout(150);
+    check(`${tag}: turn ${t}: double taps count once`, await S(() => lime.app.T.state.log.length === 4 && lime.app.T.state.log.filter(x => x.right).length === 3), await S(() => JSON.stringify(lime.app.T.state.log)));
+    if (t === 1) { await rest[0].page.waitForTimeout(200); await rest[0].shot(`room-${tag}-watch.png`); await R.layout(rest[0], 'watching'); if (R.bigScreen) await host.shot(`room-${tag}-tv.png`); }
+    if (t > 1) await A.page.locator('#ctrl .quiet').click(); // (turn 1 runs out of time by itself)
+    await phase('recap'); await players[0].page.waitForTimeout(200);
+    if (t === 1) { await players[0].shot(`room-${tag}-recap.png`); await R.layout(players[0], 'the recap'); }
+    await R.ready();
+  }
+  await host.page.waitForFunction(() => !document.getElementById('over').hidden, null, { timeout: 20000 });
+  check(`${tag}: the same points for both teams is a tie`, (await host.page.textContent('#overTitle')) === "IT'S A TIE!");
+  await R.end();
+}
 async function categoriesRoom(browser, o) {
   const R = await newRoom(browser, 'categories', o), { host, players, S, phase, tag } = R;
   for (let r = 1; r <= 2; r++) {
@@ -313,10 +345,11 @@ async function categoriesRoom(browser, o) {
   try {
     // node tools/playtest.js old | sketch | wordgrid | categories: one part (they can run side by side)
     const part = process.argv.slice(2).find(a => !a.startsWith('--')), SMALL = { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
-    for (const [id, play] of [['sketch', sketchRoom], ['wordgrid', gridRoom], ['categories', categoriesRoom]]) {
+    if (part && !['old', 'sketch', 'wordgrid', 'categories', 'charades'].includes(part)) throw new Error(`no part called ${part}`);
+    for (const [id, play] of [['sketch', sketchRoom], ['wordgrid', gridRoom], ['categories', categoriesRoom], ['charades', charadesRoom]]) {
       if (part && part !== id) continue;
-      await play(browser);
-      if (!REAL) { await play(browser, { bigScreen: true, guests: 3, opts: DESKTOP }); await play(browser, { opts: SMALL, guests: 2 }); }
+      await play(browser, { guests: id === 'charades' ? 3 : 2 });
+      if (!REAL) { await play(browser, { bigScreen: true, guests: id === 'charades' ? 4 : 3, opts: DESKTOP }); await play(browser, { opts: SMALL, guests: id === 'charades' ? 3 : 2 }); }
     }
     if (part && part !== 'old') return;
     if (!REAL) { await solo(browser, 'phone', PHONE); await solo(browser, 'desktop', DESKTOP); }
