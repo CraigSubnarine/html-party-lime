@@ -199,9 +199,9 @@ async function newRoom(browser, game, { bigScreen = false, guests = 2, opts = PH
   const layout = async (P, what) => {
     const r = await P.page.evaluate(() => {
       const c = document.getElementById('ctrl').getBoundingClientRect(), b = [...document.querySelectorAll('#ctrl button, #ctrl input')].filter(x => x.offsetHeight);
-      return { wide: document.documentElement.scrollWidth > innerWidth + 1, low: c.bottom > innerHeight + 1, small: b.filter(x => !x.closest('.tools') && x.offsetHeight < 43).map(x => x.textContent || x.placeholder), hiddenStage: (b => b.clientHeight < Math.min(60, b.scrollHeight - 2))(document.getElementById('body')), clock: document.getElementById('timer').hidden, flag: (() => { const f = [...document.querySelectorAll('body > button')].find(x => /suggest|feedback|flag/i.test(x.id + x.className + x.ariaLabel))?.getBoundingClientRect(), t = document.getElementById('ptitle').getBoundingClientRect(), p = document.getElementById('pauseBtn').getBoundingClientRect(); return !!f && (f.left < p.right - 1 || (f.right > t.left + 1 && f.left < t.right && getComputedStyle(document.getElementById('ptitle')).paddingLeft === '0px')); })() };
+      return { wide: document.documentElement.scrollWidth > innerWidth + 1, low: c.bottom > innerHeight + 1, small: b.filter(x => !x.closest('.tools') && x.offsetHeight < 43).map(x => x.textContent || x.placeholder), cut: !!document.querySelector('#ctrl .huge') && document.getElementById('body').scrollHeight > document.getElementById('body').clientHeight + 1, hiddenStage: (b => b.clientHeight < Math.min(60, b.scrollHeight - 2))(document.getElementById('body')), clock: document.getElementById('timer').hidden, flag: (() => { const f = [...document.querySelectorAll('body > button')].find(x => /suggest|feedback|flag/i.test(x.id + x.className + x.ariaLabel))?.getBoundingClientRect(), t = document.getElementById('ptitle').getBoundingClientRect(), p = document.getElementById('pauseBtn').getBoundingClientRect(); return !!f && (f.left < p.right - 1 || (f.right > t.left + 1 && f.left < t.right && getComputedStyle(document.getElementById('ptitle')).paddingLeft === '0px')); })() };
     });
-    check(`${tag}: ${what} fits the screen`, !r.wide && !r.low && !r.small.length && !r.hiddenStage && !r.clock && !r.flag, JSON.stringify(r));
+    check(`${tag}: ${what} fits the screen`, !r.wide && !r.low && !r.small.length && !r.hiddenStage && !r.clock && !r.flag && !r.cut, JSON.stringify(r));
   };
   const end = async () => {
     for (const P of all) await P.page.waitForFunction(() => !document.getElementById('over').hidden, null, { timeout: 60000 }).catch(() => {});
@@ -302,7 +302,7 @@ async function charadesRoom(browser, o) {
     await A.page.waitForTimeout(150);
     check(`${tag}: turn ${t}: double taps count once`, await S(() => lime.app.T.state.log.length === 4 && lime.app.T.state.log.filter(x => x.right).length === 3), await S(() => JSON.stringify(lime.app.T.state.log)));
     if (t === 1) { await rest[0].page.waitForTimeout(200); await rest[0].shot(`room-${tag}-watch.png`); await R.layout(rest[0], 'watching'); if (R.bigScreen) await host.shot(`room-${tag}-tv.png`); }
-    if (t > 1) await A.page.locator('#ctrl .quiet').click(); // (turn 1 runs out of time by itself)
+    if (t > 1) { await A.page.waitForTimeout(550); await A.page.locator('#ctrl .quiet').click(); check(`${tag}: turn ${t}: you can end your turn early`, await phase('recap').then(() => S(() => !!lime.app.T.state.card))); } // (turn 1 runs out of time by itself)
     await phase('recap'); await players[0].page.waitForTimeout(200);
     if (t === 1) { await players[0].shot(`room-${tag}-recap.png`); await R.layout(players[0], 'the recap'); }
     await R.ready();
