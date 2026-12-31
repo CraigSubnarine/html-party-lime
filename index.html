@@ -312,6 +312,8 @@
   .plist.chat { padding: 4px 8px; } .plist.chat ul { gap: 0; } .plist.chat li { padding: 1px 8px; } .plist.chat .what { font-size: .92rem; }
   .plist li.out .what { text-decoration: line-through; opacity: .6; }
   .page.live .art { width: min(100%, 420px, 46vh); } #party.bigscreen .page.live .art { width: min(51vh, 60vw); } #party.bigscreen #stage > .plist.chat { flex: 0 1 28vw; } #party.bigscreen .plist.chat .what { font-size: 1.3rem; }
+  /* Charades: the button the actor hits without looking. */
+  #ctrl .huge { min-height: min(30vh, 200px); font-size: 2rem; }
   /* Word Grid: the letters, the word so far and what you've found. */
   .letters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; width: min(100%, 340px, calc(var(--vh, 100dvh) * .46)); margin: 0 auto; padding: 9px; border-radius: 18px; background: #1b0f3d; touch-action: none; user-select: none; -webkit-user-select: none; }
   .letters .tile { aspect-ratio: 1; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 14px; background: linear-gradient(#fffdf4, #efe2c4); color: #24123e; font: clamp(1.4rem, 8vw, 2.2rem)/1 "Lilita One", sans-serif; box-shadow: 0 4px 0 #bba878; }
@@ -520,6 +522,7 @@
 <script src="js/sketch.js"></script>
 <script src="js/wordgrid.js"></script>
 <script src="js/categories.js"></script>
+<script src="js/charades.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/view.js"></script>

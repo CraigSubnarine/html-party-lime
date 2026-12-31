@@ -63,7 +63,7 @@ fitScreen();
 function drawTurn(v) {
   const el = $('turn'), busy = v.players.map((p, k) => (p.waiting ? k : -1)).filter(k => k >= 0);
   const results = v.ctrl?.buttons?.every(b => b.move.t === 'ready'); // (just a Next button: nobody's turn)
-  el.hidden = !!v.over || !busy.length || !!results || ['draw', 'letters', 'form', 'judge'].includes(v.ctrl?.kind); // (these need the room)
+  el.hidden = !!v.over || !busy.length || !!results || ['draw', 'letters', 'form', 'judge'].includes(v.ctrl?.kind) || !!v.ctrl?.guard; // (these need the room)
   if (el.hidden) return;
   const mine = v.mine && v.me >= 0;
   el.className = mine ? 'mine' : '';
@@ -223,7 +223,12 @@ function drawCtrl(v) {
     box.append(opts);
     return;
   }
-  if (c.kind === 'buttons') for (const bt of c.buttons) { const b = text('button', bt.primary ? 'primary' : '', bt.label); b.addEventListener('click', () => { b.disabled = true; send(bt.move); }); box.append(b); }
+  const drawn = Date.now(); // (guard: a double tap mustn't land on the next word's button)
+  if (c.kind === 'buttons') for (const bt of c.buttons) {
+    const b = text('button', [bt.primary && 'primary', bt.big && 'huge', bt.quiet && 'quiet'].filter(Boolean).join(' '), bt.label);
+    b.addEventListener('click', () => { if (c.guard && Date.now() - drawn < 500) return; b.disabled = true; send(bt.move); });
+    box.append(b);
+  }
 }
 // Drawings (Broken Telephone): the parts listed at the top of js/commess.js, on a CM_W square page.
 const backOf = d => (d[0]?.[0] === 'bg' ? d[0][1] : '#ffffff');

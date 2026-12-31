@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '..');
-for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia-questions', 'trivia', 'sketch', 'wordgrid', 'categories']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['core', 'table', 'content', 'imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia-questions', 'trivia', 'sketch', 'wordgrid', 'categories', 'charades']) vm.runInThisContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 
 wgLoad(fs.readFileSync(path.join(root, 'words', 'en.txt'), 'utf8'));
 let failures = 0;
@@ -28,7 +28,7 @@ check('content: every category has words, every word list is clean of repeats', 
 // Craig (2026-12-21): plain English, no Trini slang or local references, except the opt-in Trinidad & Tobago category.
 const LOCAL = /\b(trini\w*|trinidad|tobago|tanty|steups|fete|lime|liming|maxi|soca|doubles|pelau|roti|callaloo|j'ouvert|carnival|panorama|moko|jumbie|picong|commess|mamaguy|yuh|doh|wha|wine|wining|maracas|aloo|pastelle|sorrel|soucouyant|douen|papa bois|anansi|calypso|kaiso|parang|bacchanal|tabanca|ibis|savannah|lara|machel|sparrow|kitchener|steelpan|panman)\b/i;
 const texts = [...CATEGORIES.filter(c => c.id !== 'trinidad').flatMap(c => [c.name, ...c.words]), ...WHOAMI, ...WHOAMI_ADULTS, ...PROMPTS, ...PROMPTS_ADULTS, ...COMMESS_STARTS, ...COMMESS_STARTS_ADULTS,
-  ...PC_SAMPLES, ...CM_GUESSES, ...SG_WORDS, ...SK_WORDS, ...CT_CATEGORIES, ...BLUFFS.flat(), ...TRIVIA.flat(), ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
+  ...PC_SAMPLES, ...CM_GUESSES, ...SG_WORDS, ...SK_WORDS, ...CH_WORDS.map(w => w.word), ...CT_CATEGORIES, ...BLUFFS.flat(), ...TRIVIA.flat(), ...Object.values(GAMES).flatMap(G => [G.name, G.blurb, ...G.rules, ...Object.values(G.lengths)])];
 check('content: plain English (Trinidad & Tobago only in its own category)', !texts.some(t => LOCAL.test(t)), texts.filter(t => LOCAL.test(t)).slice(0, 5).join(' | '));
 check('content: enough prompts for a full Punchline game of 10', PROMPTS.length >= 10 * 2 + 1 && new Set(PROMPTS).size === PROMPTS.length);
 
@@ -42,13 +42,14 @@ const secretsLeak = T => {
     if (g === 'signals' && s.phase !== 'end' && (me < 0 || me !== sgSignaller(s, sgTeam(me))) && JSON.parse(v).stage[1].cells.some(c => !c.open && c.colour != null)) return `seat ${me} sees the key`;
     if (g === 'picong' && s.phase === 'vote' && JSON.parse(v).stage.some(b => b.items?.some(it => it.seat != null))) return 'names shown before the reveal';
     if (g === 'sketch' && s.phase === 'draw' && me !== s.artist && s.gain[me] == null && new RegExp(`\\b${s.word}\\b`, 'i').test(v)) return `seat ${me} sees the word`;
+    if (g === 'charades' && s.phase === 'act' && me !== s.actor && v.includes(`"${s.card.word}"`)) return `seat ${me} sees the word`;
     if (g === 'wordgrid' && s.phase === 'hunt') { const seen = JSON.parse(v).stage.find(b => b.words)?.words ?? []; if (seen.some(w => !s.found[me].includes(w))) return `seat ${me} sees other players' words`; }
     if (g === 'categories' && s.phase === 'fill' && s.answers.some((a, k) => k !== me && a?.some(x => x && v.includes(`"${x}"`)))) return `seat ${me} sees answers early`;
     if (g === 'commess' && CM_TIME[s.phase] && JSON.parse(v).stage.filter(b => b.k === 'page').length > (me < 0 ? 0 : 1)) return `seat ${me} sees other pages in ${s.phase}`;
   }
   return null;
 };
-for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia', 'sketch', 'wordgrid', 'categories']) for (const n of g === 'signals' ? [4, 5, 8, 10] : [3, 5, 8, 10]) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia', 'sketch', 'wordgrid', 'categories', 'charades']) for (const n of g === 'signals' || g === 'charades' ? [4, 5, 8, 10] : [3, 5, 8, 10]) {
   let err = null, leak = null, moves = 0;
   const won = Array(n).fill(0);
   for (let m = 0; m < N && !err; m++) {
@@ -65,7 +66,7 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 
   check(`${g} with ${n}: secrets stay secret`, !leak, leak ?? '');
 }
 // The countdowns: nobody does anything and every game still ends.
-for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia', 'sketch', 'wordgrid', 'categories']) {
+for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 'trivia', 'sketch', 'wordgrid', 'categories', 'charades']) {
   const T = createTable(g, ['A', 'B', 'C', 'D'].map(name => ({ name, kind: 'bot' })), { rnd: seeded(5), length: 'short' });
   let k = 0;
   while (!T.state.over && k++ < 500) { if (T.state.auto == null) break; T.G.advance(T.state); }
@@ -182,6 +183,24 @@ for (const g of ['imposter', 'whoami', 'picong', 'commess', 'signals', 'bluff', 
   T.act(1, { t: 'no', i: 0 }); T.act(1, { t: 'no', i: 0 }); next(); // 3: a no taken back
   next(); next(); next(); // 4: the wrong letter, 5: empty, 6: bin
   check('categories: 100 alone, 50 shared, out or the wrong letter is nothing', s.phase === 'total' && s.scores.join() === '250,250,0', `${s.phase} ${s.scores}`);
+}
+// ---------- Charades by hand ----------
+{
+  const me = n => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, kind: 'me' }));
+  check('charades: enough words, no repeats', CH_WORDS.length >= 200 && new Set(CH_WORDS.map(w => w.word.toLowerCase())).size === CH_WORDS.length, String(CH_WORDS.length));
+  const T = createTable('charades', me(5), { rnd: seeded(4), length: 'short' }), s = T.state, turns = [0, 0], acted = new Set();
+  const mate = [0, 1, 2, 3, 4].find(i => i !== s.actor && sgTeam(i) === s.team);
+  check('charades: only the actor starts and scores', !T.act(mate, { t: 'go' }) && T.act(s.actor, { t: 'go' }) && !T.act(mate, { t: 'got', k: 0 }));
+  const tick = s.tick, team = s.team, a = s.actor;
+  check('charades: a late double tap counts once, and the clock keeps running', T.act(a, { t: 'got', k: 0 }) && !T.act(a, { t: 'got', k: 0 }) && s.points[team] === 1 && s.points[1 - team] === 0 && s.tick === tick);
+  check('charades: three passes, then no more', T.act(a, { t: 'pass', k: 1 }) && T.act(a, { t: 'pass', k: 2 }) && T.act(a, { t: 'pass', k: 3 }) && !T.act(a, { t: 'pass', k: 4 }) && s.points[team] === 1);
+  T.G.advance(s);
+  check('charades: time up shows the words', s.phase === 'recap' && JSON.stringify(T.view(-1)).includes(s.card.word));
+  while (!s.over) { if (s.phase === 'ready') { turns[s.team]++; acted.add(s.actor); } T.G.advance(s); }
+  check('charades: uneven teams get the same number of turns, and everyone acts', turns[s.team] + turns[1 - s.team] === 5 && acted.size >= 4 && s.turns === 6, `${turns} ${acted.size}`);
+  const U = createTable('charades', me(5), { rnd: seeded(9), length: 'standard' }), u = U.state, count = Array(5).fill(0), by = [0, 0];
+  while (!u.over) { if (u.phase === 'ready') { count[u.actor]++; by[u.team]++; } U.G.advance(u); }
+  check('charades: a long game: everyone acts at least twice', by[0] === by[1] && Math.min(...count) >= 2, `${count}`);
 }
 // ---------- Broken Telephone by hand ----------
 {
