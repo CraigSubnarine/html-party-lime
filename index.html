@@ -55,10 +55,7 @@
   .seg { display: flex; gap: 6px; } .seg button { flex: 1; min-height: 44px; padding: 0 6px; font-size: .9rem; }
   .seg button.on { background: var(--lime); color: #183008; border-color: #e8ffb0; }
   .lengthNote { margin: -4px 0 0; }
-  .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .cats button { min-height: 52px; font-size: .92rem; padding: 0 6px; }
-  .cats button.on { background: var(--pink); border-color: #ffc0e4; }
-  .cats button small { display: block; font-size: .68rem; color: var(--gold); }
+
   #code { font: 3rem/1 "Lilita One", sans-serif; letter-spacing: .25em; color: var(--gold); margin: 0 0 4px; padding-left: .25em; user-select: all; -webkit-user-select: all; }
   #lobbyNameRow:not([hidden]) { display: flex; flex-direction: column; gap: 6px; }
   #codeInput { text-align: center; font: 2.4rem/1 "Lilita One", sans-serif; letter-spacing: .3em; text-transform: uppercase; min-height: 64px; }
@@ -137,8 +134,6 @@
   #ctrl { flex: none; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   #ctrl .label { font-weight: 800; text-align: center; color: var(--text); font-size: 1.05rem; }
   #ctrl .wait { text-align: center; color: var(--muted); font-weight: 800; padding: 10px 0; }
-  #ctrl .wait::after { content: ""; animation: dots 1.4s steps(4) infinite; }
-  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
   #ctrl .opts { display: grid; grid-template-columns: 1fr; gap: 8px; }
   #ctrl .opts.two { grid-template-columns: 1fr 1fr; }
   #ctrl .opts button { min-height: 56px; font-size: 1.05rem; overflow-wrap: anywhere; padding: 6px 12px; }
@@ -146,7 +141,7 @@
   #ctrl .write { display: flex; gap: 8px; }
   #ctrl .write input { flex: 1; }
   #ctrl .write button { flex: none; }
-  #ctrl .wait.still::after { content: none; animation: none; }
+
   /* Broken Telephone: pages of words or drawings, and the drawing pad */
   .page { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .page .cap { margin: 0; color: var(--muted); font-weight: 800; text-align: center; }
@@ -158,7 +153,7 @@
   /* Drawing: the prompt keeps its full height, the pad takes exactly the room that's left, and the names make way. */
   #party.drawing #body { flex: 0 1 auto; max-height: 30%; padding-bottom: 4px; }
   #party.drawing #ctrl { flex: 1; min-height: 0; gap: 6px; }
-  #party.drawing #players { display: none; }
+
   #ctrl .padbox { flex: 1; min-height: 160px; container-type: size; display: flex; align-items: center; justify-content: center; }
   #ctrl .pad { width: min(100cqw, 100cqh); height: auto; aspect-ratio: 1; border-radius: 12px; background: #fff; touch-action: none; box-shadow: 0 6px 16px #0008; }
   #ctrl .tools { display: flex; flex-direction: column; gap: 4px; }
@@ -179,17 +174,9 @@
   #ctrl .tools .size i { display: block; border-radius: 50%; background: var(--text); }
   #ctrl .padnote { margin: 0; min-height: 0; text-align: center; color: var(--gold); font-weight: 800; }
   #ctrl .padnote:empty { display: none; }
-  #players { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-top: 8px; }
-  .pchip { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 20px; background: var(--panel2); font-size: .82rem; font-weight: 800; max-width: 48%; }
-  .pchip .av { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: .72rem "Lilita One", sans-serif; color: #fff; background: hsl(var(--h) 55% 45%); }
-  .pchip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pchip .sc { color: var(--gold); }
-  .pchip .tg { color: var(--lime); font-size: .72rem; }
-  .pchip.waiting .av { box-shadow: 0 0 0 2px var(--gold); animation: wait 1.2s ease-in-out infinite; }
+
   @keyframes wait { 50% { box-shadow: 0 0 0 4px rgb(255 216 74 / .4); } }
-  .pchip.you { outline: 2px solid var(--lime); }
-  .pchip.away { opacity: .5; }
-  #status { flex: none; text-align: center; font-weight: 800; color: var(--gold); min-height: 0; margin: 0; }
+
   /* The big screen: the host's laptop or TV shows the game for the whole room, nothing private, everything large. */
   #party.bigscreen { max-width: none; padding: 1vh 3vw; }
   #party.bigscreen #ptitle { font-size: 1.6rem; }
@@ -197,7 +184,7 @@
   #party.bigscreen .prompt h2 { font-size: clamp(2rem, 5vw, 4rem); }
   #party.bigscreen .bigword b { font-size: clamp(3rem, 9vw, 7rem); }
   #party.bigscreen .plist .what, #party.bigscreen .answer { font-size: clamp(1.1rem, 2.4vw, 2rem); }
-  #party.bigscreen .pchip { font-size: 1.1rem; }
+
   /* (Broken Telephone's album on a TV: the page it came from beside the new one, so a drawing fits the height) */
   #party.bigscreen #stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 4vw; }
   #party.bigscreen #stage > :not(.page) { flex-basis: 100%; }
@@ -207,17 +194,13 @@
   #party.bigscreen .page .art { width: min(56vh, 60vw); }
   #party.bigscreen .page.small .art { width: min(30vh, 32vw); }
   #party.bigscreen .page .words { font-size: clamp(1.6rem, 3.4vw, 3rem); }
-  #party.bigscreen .pchip .av { width: 40px; height: 40px; font-size: 1rem; }
-  #joinHint { display: none; text-align: center; color: var(--muted); font-weight: 800; }
-  #party.bigscreen #joinHint { display: block; font-size: 1.2rem; }
-  #joinHint b { color: var(--gold); letter-spacing: .1em; }
 
   /* ---------- On Your Head: the phone on your forehead ---------- */
   #heads { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: #2c1660; color: #fff; text-align: center; overflow: hidden; transition: background .15s; }
   #heads.right { background: #2a8a3a; } #heads.pass { background: #c86a10; } #heads.done { background: #3a1f7a; }
   #hWord { padding: 0 6vw; font: clamp(2.4rem, min(14vw, 16vh), 7rem)/1.05 "Lilita One", sans-serif; letter-spacing: .02em; text-shadow: 0 6px 0 #0006; overflow-wrap: anywhere; }
-  #hTop { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; font: 1.5rem "Lilita One", sans-serif; }
-  #hTop button { min-height: 44px; width: 44px; padding: 0; background: #ffffff22; border-color: #ffffff44; }
+  #hTop { position: absolute; z-index: 2; pointer-events: none; top: max(8px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; font: 1.5rem "Lilita One", sans-serif; }
+  #hTop button { pointer-events: auto; min-height: 44px; width: 44px; padding: 0; background: #ffffff22; border-color: #ffffff44; }
   #hHint { position: absolute; bottom: max(10px, env(safe-area-inset-bottom)); left: 0; right: 0; font-weight: 800; color: #ffffffcc; font-size: .9rem; padding: 0 10px; }
   #hPass, #hRight { position: absolute; top: 0; bottom: 0; width: 50%; border: 0; border-radius: 0; background: transparent; min-height: 0; padding: 0; }
   #hPass { left: 0; } #hRight { right: 0; }
@@ -242,11 +225,7 @@
   #party.board-game:not(.bigscreen) #stage .prompt h2 { font-size: 1.2rem; margin: 0; }
   #party.board-game:not(.bigscreen) #stage .prompt p { font-size: .8rem; margin: 0; }
   #party.board-game #stage { flex-shrink: 0; }
-  #party.board-game #players { gap: 3px; }
-  #party.board-game #players .pchip { padding: 1px 6px 1px 2px; gap: 3px; font-size: .68rem; min-height: 0; }
-  #party.board-game #players .pchip .av { width: 18px; height: 18px; font-size: .55rem; }
-  #party.board-game #players .pchip .sc { display: none; }
-  #party.board-game #players .pchip .tg { font-size: .62rem; }
+
   .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 640px; margin: 0 auto; }
   .grid .cell { min-height: 48px; min-width: 0; padding: 2px; border: 2px solid #0003; border-radius: 8px; background: #f3ead6; color: #241a10; font: 800 clamp(.56rem, 2.7vw, .9rem) Nunito, sans-serif; overflow: hidden; box-shadow: 0 2px 0 #0006; }
   .grid .cell:disabled { opacity: 1; cursor: default; }
@@ -256,12 +235,7 @@
   .grid .cell.pick { outline: 3px solid #ffd84a; outline-offset: 1px; }
   .bigscreen .grid { max-width: 900px; gap: 8px; }
   .bigscreen .grid .cell { min-height: 11vh; font-size: clamp(1rem, 2vw, 1.7rem); }
-  /* Whose turn it is. */
-  #turn { flex: none; margin: 4px 0 0; padding: 6px 10px; border-radius: 12px; background: #ffffff14; text-align: center; font: 1.15rem "Lilita One", sans-serif; letter-spacing: .03em; }
-  #turn.mine { background: var(--gold); color: #2a1600; font-size: 1.5rem; animation: myturn 1s ease-in-out infinite alternate; }
-  @keyframes myturn { from { box-shadow: 0 0 4px var(--gold); } to { box-shadow: 0 0 22px var(--gold); } }
-  @media (prefers-reduced-motion: reduce) { #turn.mine { animation: none; } }
-  .bigscreen #turn { font-size: 2.2rem; }
+
   /* How the room answered. */
   .tally { text-align: center; }
   .tally .verdict { display: block; font: clamp(2rem, 11vw, 3.4rem)/1.15 "Lilita One", sans-serif; margin-bottom: 6px; }
@@ -275,17 +249,12 @@
   #optRows .row select { font: inherit; font-size: 16px; min-height: 44px; color: var(--text); background: #120826; border: 2px solid var(--line); border-radius: 12px; padding: 0 8px; }
   /* The game screen is as tall as what you can see (not what's behind the keyboard). */
   #party { bottom: auto; height: var(--vh, 100%); }
-  /* A full room: names in three small columns, so they take two rows rather than three or five. */
-  #party:not(.bigscreen) #players.many { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-top: 4px; }
-  #players.many .pchip { max-width: none; font-size: .74rem; gap: 4px; padding: 2px 6px 2px 3px; min-width: 0; }
-  #players.many .pchip .av { width: 20px; height: 20px; font-size: .56rem; }
-  #players.many .pchip .nm { flex: 1; min-width: 0; }
-  #players.many .pchip .tg { font-size: .64rem; }
+
   /* Long lists of answers or names go in two columns, and scroll if they still don't fit. */
   #ctrl .opts.many { grid-template-columns: 1fr 1fr; max-height: calc(var(--vh, 100dvh) * .42); overflow-y: auto; }
   #ctrl .opts.many button { min-height: 48px; font-size: .95rem; }
   /* While the keyboard is up, only what you need to answer stays: the names and the turn bar make way. */
-  #party.typing #players, #party.typing #turn { display: none !important; }
+
   #party.typing #body { gap: 4px; padding: 2px 0 4px; }
   #party.typing #ctrl .label { font-size: .85rem; }
   #party.typing #ctrl { gap: 4px; padding-top: 0; }
@@ -298,7 +267,7 @@
   /* Trivia's four answers: a colour and a shape each. */
   #ctrl .opts button.a0, #ctrl .opts button.a1, #ctrl .opts button.a2, #ctrl .opts button.a3 { display: flex; align-items: center; gap: 8px; text-align: left; color: #fff; border: 2px solid #ffffff40; min-height: 68px; }
   #ctrl .opts button.a0 { background: #c8323c; } #ctrl .opts button.a1 { background: #1f66c4; } #ctrl .opts button.a2 { background: #9a6410; } #ctrl .opts button.a3 { background: #1f7d46; }
-  #party.standings:not(.bigscreen) #players { display: none; }
+
   .count.a0 { background: #c8323c; } .count.a1 { background: #1f66c4; } .count.a2 { background: #9a6410; } .count.a3 { background: #1f7d46; }
   .tally .count.right, .tally .count.right.none { opacity: 1; box-shadow: 0 0 0 3px var(--gold); }
   #ctrl .opts .mark { flex: none; font-style: normal; font-size: 1.4rem; }
@@ -323,17 +292,17 @@
   #ctrl .quiet { background: none; border-color: transparent; color: var(--muted); min-height: 44px; font-size: .92rem; }
   .words .note { margin: 0 0 6px; text-align: center; font-weight: 800; color: var(--muted); } .words .note.yes { color: var(--lime); } .words .note.no { color: #ffb3a8; }
   .words .found { touch-action: pan-y; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-height: 5.6rem; overflow-y: auto; } .words .found span { padding: 2px 10px; border-radius: 99px; background: var(--panel2); font-weight: 800; }
-  #party.bigscreen #stage > .letters { flex: none; width: min(50vh, 50vw); } #party.bigscreen .letters .tile { font-size: 6.4vh; }
-  @media (max-height: 640px) { #party:not(.bigscreen):has(.letters.live) #players { display: none; } .letters.live { width: min(100%, 300px, calc(var(--vh, 100dvh) * .44)); padding: 7px; gap: 6px; } .words .found { max-height: 2.1rem; } #ctrl:has(.letters) { gap: 5px; } }
+  #party.bigscreen #stage > .letters { flex: none; width: min(44vh, 50vw); } #party.bigscreen .letters .tile { font-size: 5.6vh; }
+  @media (max-height: 640px) {.letters.live { width: min(100%, 300px, calc(var(--vh, 100dvh) * .44)); padding: 7px; gap: 6px; } .words .found { max-height: 2.1rem; } #ctrl:has(.letters) { gap: 5px; } }
   /* Categories: the letter, the list to fill in and everyone's answers. */
   .theletter { display: flex; align-items: center; justify-content: center; gap: 12px; } .theletter b { display: grid; place-items: center; width: 64px; height: 64px; flex: none; border-radius: 18px; background: var(--gold); color: #3a2200; font: 2.8rem/1 "Lilita One", sans-serif; } .theletter p { margin: 0; font-weight: 800; color: var(--muted); }
   .bigscreen .theletter b { width: 22vh; height: 22vh; font-size: 17vh; } .bigscreen .theletter p { font-size: 1.8rem; }
-  #ctrl .fields { touch-action: pan-y; display: flex; flex-direction: column; gap: 7px; max-height: calc(var(--vh, 100dvh) - 190px); overflow-y: auto; } #ctrl .fields label { display: grid; gap: 2px; font-weight: 800; } #ctrl .fields label span { font-size: .92rem; color: var(--muted); } #ctrl .fields input { width: 100%; min-height: 44px; }
+  #ctrl .fields { touch-action: pan-y; display: flex; flex-direction: column; gap: 7px; max-height: calc(var(--vh, 100dvh) - 222px); overflow-y: auto; } #ctrl .fields label { display: grid; gap: 2px; font-weight: 800; } #ctrl .fields label span { font-size: .92rem; color: var(--muted); } #ctrl .fields input { width: 100%; min-height: 44px; }
   #ctrl .fields label.bad input { border-color: #ff8a7a; } #ctrl .fields label.bad span::after { content: " (wrong letter)"; color: #ffb3a8; } #ctrl .fields button { position: sticky; bottom: 0; flex: none; }
   #ctrl .judge { touch-action: pan-y; display: flex; flex-direction: column; gap: 6px; max-height: calc(var(--vh, 100dvh) * .5); overflow-y: auto; } #ctrl .judge button { display: flex; align-items: baseline; gap: 8px; min-height: 48px; padding: 8px 12px; text-align: left; flex: none; } #ctrl .judge button:disabled { opacity: 1; background: transparent; }
   #ctrl .judge .who { flex: none; width: 28%; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #ctrl .judge .what { flex: 1; font-size: 1.1rem; overflow-wrap: anywhere; } #ctrl .judge .tag { flex: none; font-size: .8rem; color: var(--gold); }
   #ctrl .judge .no { border-color: #ff8a7a; background: #6a2340; } #ctrl .judge .out .what { text-decoration: line-through; opacity: .65; } #ctrl .judge.many button { min-height: 44px; padding: 5px 10px; }
-  #party.typing .theletter b { width: 38px; height: 38px; font-size: 1.6rem; border-radius: 10px; } #party.typing #ctrl .fields { max-height: calc(var(--vh, 100dvh) - 142px); }
+  #party.typing .theletter b { width: 38px; height: 38px; font-size: 1.6rem; border-radius: 10px; } #party.typing #ctrl .fields { max-height: calc(var(--vh, 100dvh) - 166px); }
   /* A long call-out wraps rather than running off both sides. */
   .callout { white-space: normal; width: max-content; max-width: 94vw; text-align: center; line-height: 1.15; }
   /* A full room's answers: smaller boxes, so they are all on the screen sooner. */
@@ -344,7 +313,7 @@
   #ctrl .opts.nums { grid-template-columns: repeat(5, 1fr); gap: 5px; max-height: none; } #ctrl .opts.nums button { min-height: 46px; padding: 0; }
   #ctrl .tools .colours { grid-template-columns: repeat(6, 1fr); gap: 4px; }
   /* The big screen: everything on one screen (a TV can't be scrolled). */
-  #party.bigscreen #turn { font-size: 1.4rem; padding: 2px 10px; margin-top: 2px; }
+
   #party.bigscreen .plist.many ul { display: block; columns: 2; column-gap: 24px; } #party.bigscreen .plist.many li { break-inside: avoid; font-size: clamp(.9rem, 1.6vw, 1.35rem); }
   #party.bigscreen .plist.many .who, #party.bigscreen .plist.many .what { font-size: inherit; }
   #party.bigscreen .plist.many .what, #party.bigscreen .plist.many .answer { font-size: inherit; }
@@ -355,6 +324,39 @@
   body { --flag-left: 10px; } body:has(#party:not([hidden])):has(#ui[hidden]) { --flag-left: calc(max(0px, 50vw - 380px) + 60px); --flag-top: -4px; } body:has(#party.bigscreen:not([hidden])):has(#ui[hidden]) { --flag-left: calc(3vw + 52px); --flag-top: 4px; }
   #bar #pauseBtn { margin-right: 52px; }
   body:has(#heads:not([hidden])):has(#ui[hidden]) { --flag-left: 64px; }
+  /* On phones the way back stays on screen however long the list is. */
+  .screen > .stick { position: sticky; bottom: -22px; z-index: 2; flex: none; margin-bottom: -22px; box-shadow: 0 -12px 16px var(--panel); }
+  .screen > .pair.stick { background: var(--panel); padding: 6px 0 22px; }
+  .screen > button.stick { bottom: 0; margin-bottom: 0; }
+  #optRows .row select, #catRow select { font: inherit; font-size: 16px; min-height: 44px; min-width: 0; color: var(--text); background: #120826; border: 2px solid var(--line); border-radius: 12px; padding: 0 8px; }
+  #catRow select { flex: 1; font-weight: 800; min-height: 52px; }
+  /* Your score, and everyone's behind it. */
+  #bar #scoreBtn { position: relative; width: auto; padding: 0 12px; display: flex; align-items: center; gap: 6px; color: var(--gold); } #bar #scoreBtn svg { width: 18px; height: 18px; } #scoreBtn b { font: 1.15rem "Lilita One", sans-serif; font-variant-numeric: tabular-nums; }
+  .gainup { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); padding: 2px 10px; border-radius: 12px; background: var(--lime); color: #183008; font: 1.1rem "Lilita One", sans-serif; pointer-events: none; }
+  #sheet { position: absolute; right: 0; top: calc(100% + 4px); z-index: 8; width: min(320px, calc(100vw - 20px)); max-height: calc(var(--vh, 100dvh) - 90px); overflow-y: auto; touch-action: pan-y; padding: 8px; border-radius: 16px; background: var(--panel); border: 2px solid var(--line); box-shadow: 0 8px 24px #000a; }
+  #sheet ul { list-style: none; margin: 0; padding: 0; } #sheet li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 2px 10px 2px 6px; border-radius: 12px; font-weight: 800; } #sheet li.you { background: var(--panel2); } #sheet li.away { opacity: .5; }
+  #sheet .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #sheet .tg { font-size: .82rem; color: var(--lime); } #sheet b { font: 1.1rem "Lilita One", sans-serif; color: var(--gold); } #sheet p { margin: 6px 0 2px; text-align: center; }
+  .av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: .8rem "Lilita One", sans-serif; color: #fff; background: hsl(var(--h) 55% 45%); }
+  /* Who we're waiting for. */
+  #crew { flex: none; margin: 10px 0 auto; } #stage:has(+ #crew:not([hidden])) { margin-bottom: 0 !important; } #crew > p { margin: 0; text-align: center; color: var(--muted); font-weight: 800; }
+  .faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 8px; } .face { width: 62px; text-align: center; font-size: .82rem; font-weight: 800; } .face .av { position: relative; margin: 0 auto 4px; width: 46px; height: 46px; font-size: 1.05rem; } .face .nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .face.waiting .av { box-shadow: 0 0 0 2px var(--gold); animation: wait 1.2s ease-in-out infinite; }
+  .face.done .av::after { content: "\2713"; position: absolute; right: -5px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: #183008; font: 800 .8rem Nunito, sans-serif; } .face.done .nm { color: var(--muted); }
+  .bigscreen .faces { flex-wrap: nowrap; gap: 1vw; } .bigscreen .face { width: 8.4vw; font-size: clamp(1.1rem, 1.7vw, 1.6rem); } .bigscreen .face .av { width: 11vh; height: 11vh; font-size: 4.4vh; } .bigscreen .face.done .av::after { width: 4vh; height: 4vh; font-size: 2.6vh; }
+  /* One thing in the middle of the screen, big, with your controls under it. */
+  #stage { margin-block: auto; } #party:not(.bigscreen) #stage { display: flex; flex-direction: column; gap: 12px; } #party:not(.bigscreen, .drawing, .board-game, .typing) .prompt:not(.small) h2 { font-size: clamp(1.7rem, 7.6vw, 2.6rem); } #party.mine .prompt:not(.small) h2 { color: var(--gold); } #party.mine .prompt:not(.small) p { color: var(--text); }
+  .secret { margin-inline: 0; } #ctrl .opts button small { display: block; font-size: .86rem; font-weight: 700; color: var(--gold); } #ctrl .opts.many { max-height: calc(var(--vh, 100dvh) * .58); }
+  #ctrl .wait { font: 1.5rem "Lilita One", sans-serif; color: var(--lime); }
+  /* The title card between rounds, and the reel that picks a letter. */
+  .intro { position: fixed; inset: 0; z-index: 14; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; background: linear-gradient(150deg, #ff4fa8, #7a2ad0 70%); }
+  .intro.c0 { background: linear-gradient(150deg, #e8404a, #8a1626); } .intro.c1 { background: linear-gradient(150deg, #3a80f0, #173f92); }
+  .intro > b { font: clamp(2.8rem, 14vw, 7rem)/1.02 "Lilita One", sans-serif; text-shadow: 0 6px 0 #0005; overflow-wrap: anywhere; } .intro > p { margin: 0; font-weight: 800; font-size: clamp(1.15rem, 4.6vw, 2rem); }
+  .reel { --cell: min(52vw, 38vh); width: var(--cell); height: var(--cell); overflow: hidden; border-radius: 32px; background: var(--gold); color: #3a2200; box-shadow: inset 0 22px 22px -14px #0006, inset 0 -22px 22px -14px #0006, 0 10px 0 #0004; }
+  .reel span { display: grid; place-items: center; height: var(--cell); font: calc(var(--cell) * .8)/1 "Lilita One", sans-serif; } .reel.landed { animation: landed .45s ease-out; } @keyframes landed { 40% { transform: scale(1.18) rotate(-3deg); box-shadow: 0 0 60px #fff; } }
+  /* The big screen has to be read from the sofa. */
+  #party.bigscreen .prompt p, #party.bigscreen .bigword p { font-size: clamp(1.3rem, 2.4vw, 2.2rem); } #party.bigscreen .plist h3, #party.bigscreen .scores h3 { font-size: 1.4rem; } #party.bigscreen .plist .tag { font-size: 1.2rem; } #party.bigscreen .plist .who { font-size: clamp(1.1rem, 1.8vw, 1.6rem); }
+  #party.bigscreen .plist.many li { font-size: clamp(1.2rem, 2.2vw, 2rem); } #party.bigscreen .tally .count { max-width: 24vw; flex-basis: 15vw; } #party.bigscreen .tally .count span { font-size: 1.5rem; line-height: 1.15; } #party.bigscreen .tally .count small { font-size: 1.15rem; }
+  #party.bigscreen .scores ol { display: grid; grid: repeat(5, auto) / auto-flow minmax(0, 1fr); gap: 1.4vh 2vw; } #party.bigscreen .scores li { font-size: clamp(1.3rem, 2.4vw, 2.2rem); }
 </style>
 </head>
 <body>
@@ -364,19 +366,18 @@
     <button id="pauseBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="5" width="16" height="2.6" rx="1.3"/><rect x="4" y="10.7" width="16" height="2.6" rx="1.3"/><rect x="4" y="16.4" width="16" height="2.6" rx="1.3"/></svg></button>
     <div id="ptitle"></div>
     <span id="roomTag" hidden></span>
+    <button id="scoreBtn" aria-label="Your score. Show everyone" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg><b>0</b></button>
     <button id="reactBtn" aria-label="Send a reaction" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></svg></button>
     <div id="reacts" hidden></div>
+    <div id="sheet" hidden></div>
   </div>
   <div id="timer" hidden><span><i></i></span><b></b></div>
-  <p id="turn" hidden></p>
-  <p id="joinHint">Join on your phone: <span id="joinUrl"></span> · code <b id="joinCode"></b></p>
   <div id="body">
     <div id="secret" class="secret" hidden></div>
     <div id="stage"></div>
+    <div id="crew" hidden></div>
   </div>
   <div id="ctrl"></div>
-  <p id="status"></p>
-  <div id="players"></div>
 </div>
 
 <div id="heads" hidden>
@@ -403,13 +404,13 @@
   <section class="screen" id="games" hidden>
     <h2>PICK A GAME</h2>
     <div class="games" id="gameList"></div>
-    <button data-action="back">Back</button>
+    <button data-action="back" class="stick">Back</button>
   </section>
 
   <section class="screen" id="setup" hidden>
     <h2 id="setupName"></h2>
     <p class="hint" id="setupBlurb"></p>
-    <div class="cats" id="catList" hidden></div>
+    <label class="row" id="catRow" hidden><span>Category</span><select id="catPick"></select></label>
     <div class="seg" id="lengthRow"><button data-length="short">Short game</button><button data-length="standard">Full game</button></div>
     <p class="hint lengthNote" id="lengthNote"></p>
     <div id="optRows"></div>
@@ -417,7 +418,7 @@
     <button data-action="hostScreen" id="hostScreenBtn">Host on a big screen</button>
     <p class="hint" id="hostNote">Everyone plays on their own phone. <b>Big screen:</b> this device (a laptop or TV) shows the game for the room and doesn't play.</p>
     <button class="primary" data-action="heads" id="headsBtn" hidden>Start</button>
-    <div class="pair"><button data-action="rules">How to play</button><button data-action="back">Back</button></div>
+    <div class="pair stick"><button data-action="rules">How to play</button><button data-action="back">Back</button></div>
   </section>
 
   <section class="screen" id="join" hidden>

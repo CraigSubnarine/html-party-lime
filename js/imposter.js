@@ -56,22 +56,20 @@ GAMES.imposter = {
   view(s, me) {
     const name = i => s.names[i], word = shown(s.word), isImp = me === s.imp, reveal = s.phase === 'result';
     const clues = { k: 'list', title: 'Clues', items: s.names.map((_, i) => ({ seat: i, text: s.clues[i].map(c => clean(c, s.adults)).join(' · ') || '…', hl: s.phase === 'clue' && s.turn === i, tag: reveal && i === s.imp ? 'IMPOSTER' : '' })) };
-    let stage, ctrl, status;
+    let stage, ctrl;
     if (s.phase === 'clue') {
-      stage = [{ k: 'prompt', text: `Category: ${s.cat.name}`, sub: `${s.turn === me ? 'Your turn to give' : `${name(s.turn)} gives`} a clue (round ${s.pass + 1} of 2)` }, clues];
-      ctrl = s.turn === me ? { kind: 'write', t: 'clue', label: isImp ? 'Fake it: a clue that fits the category' : `A one-word clue for "${word}"`, placeholder: 'One word', max: 24, button: 'Give clue' } : { kind: 'wait', text: `${name(s.turn)} is thinking of a clue...` };
-      status = s.turn === me ? 'Your clue' : '';
+      stage = [{ k: 'prompt', text: s.turn === me ? 'Your clue' : `${name(s.turn)}'s clue`, sub: `${me < 0 ? `${s.cat.name} · ` : ''}Clue ${s.pass + 1} of 2` }, clues];
+      ctrl = s.turn === me ? { kind: 'write', t: 'clue', label: isImp ? 'Fake it: a word that fits the category' : '', placeholder: 'One word', max: 24, button: 'Give clue' } : null;
     } else if (s.phase === 'vote') {
-      stage = [{ k: 'prompt', text: 'Who is the imposter?', sub: 'Vote on your phone' }, clues];
-      ctrl = me < 0 ? null : s.votes[me] == null ? { kind: 'choose', t: 'vote', field: 'who', label: 'Vote for the imposter', options: s.names.map((n, k) => ({ label: n, value: k })).filter(o => o.value !== me) } : { kind: 'wait', text: 'Vote in. Waiting for the others...' };
+      stage = [{ k: 'prompt', text: 'Who is the imposter?', sub: me < 0 ? 'Vote on your phone' : '' }, ...(me < 0 ? [clues] : [])]; // (on a phone, the clues are on the vote buttons)
+      ctrl = me < 0 ? null : s.votes[me] == null ? { kind: 'choose', t: 'vote', field: 'who', options: s.names.map((n, k) => ({ label: n, value: k, sub: s.clues[k].map(c => clean(c, s.adults)).join(' · ') })).filter(o => o.value !== me) } : { kind: 'wait', text: 'Vote in!' };
     } else if (s.phase === 'guess') {
-      stage = [{ k: 'prompt', text: `${name(s.imp)} was caught!`, sub: 'Can the imposter guess the word?' }, clues];
-      ctrl = isImp ? { kind: 'write', t: 'guess', label: `Category: ${s.cat.name}. Guess the word to steal the round`, placeholder: 'The secret word', max: 40, button: 'Guess' } : { kind: 'wait', text: `${name(s.imp)} is guessing...` };
+      stage = [{ k: 'prompt', text: `${name(s.imp)} was caught!`, sub: isImp ? 'Guess the word to steal the round' : 'Can they guess the word?' }, ...(isImp || me < 0 ? [clues] : [])];
+      ctrl = isImp ? { kind: 'write', t: 'guess', placeholder: 'The secret word', max: 40, button: 'Guess' } : null;
     } else {
       stage = [
         { k: 'big', text: word, sub: `${name(s.imp)} was the imposter. ${s.outcome}` },
-        { k: 'tally', items: s.names.map((n, k) => ({ label: n, tone: k === s.imp ? 'no' : 'plain', n: s.votes.filter(v => v === k).length })).filter(x => x.n) },
-        { k: 'list', title: 'Votes', items: s.names.map((_, i) => ({ seat: i, text: s.votes[i] == null ? 'No vote' : `voted ${name(s.votes[i])}`, tag: s.gain[i] ? `+${s.gain[i]}` : '' })) },
+        { k: 'tally', items: s.names.map((n, k) => ({ label: n, tone: k === s.imp ? 'no' : 'plain', n: s.votes.filter(v => v === k).length, names: s.names.filter((_, v) => s.votes[v] === k) })).filter(x => x.n) },
       ];
       ctrl = me < 0 ? null : s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next round', move: { t: 'ready' }, primary: true }] };
     }
@@ -79,7 +77,7 @@ GAMES.imposter = {
       title: `Round ${s.round} of ${s.rounds}`,
       players: s.names.map((_, i) => ({ score: s.scores[i], tag: s.phase === 'vote' && s.votes[i] != null ? 'Voted' : '' })),
       secret: me < 0 || reveal ? null : isImp ? { label: 'You are the', text: 'IMPOSTER', sub: `The category is ${s.cat.name}. Blend in!`, bad: true } : { label: 'The secret word', text: word, sub: s.cat.name },
-      stage, ctrl, status,
+      stage, ctrl, intro: { key: s.round, text: `Round ${s.round}`, sub: 'Check your secret word' },
     };
   },
   bot(s, i) {

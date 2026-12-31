@@ -5,7 +5,7 @@
 // A word with a + after it is an everyday one (from the MIT licensed wordlist-english): those are the ones the game talks about.
 let WG_WORDS = null, WG_COMMON = null; // Sets, once loaded
 function wgLoad(text) {
-  const lines = text.split('\n').filter(Boolean);
+  const lines = text.split(/\r?\n/).filter(Boolean);
   WG_COMMON = new Set(lines.filter(w => w.endsWith('+')).map(w => w.slice(0, -1)));
   WG_WORDS = new Set(lines.map(w => (w.endsWith('+') ? w.slice(0, -1) : w)));
 }
@@ -59,7 +59,7 @@ GAMES.wordgrid = {
       const mine = me >= 0 && !s.done[me];
       stage = me < 0 ? [{ k: 'letters', letters: s.letters }, { k: 'prompt', text: 'Find the words!', sub: `${s.total} everyday words are hiding here` }]
         : [{ k: 'words', words: [...s.found[me]].reverse(), note: s.note[me] ?? { text: 'Drag across letters that touch', ok: false, n: 0 } }];
-      if (me >= 0) ctrl = mine ? { kind: 'letters', letters: s.letters } : { kind: 'wait', text: 'Finished. Waiting for the others...' };
+      if (me >= 0) ctrl = mine ? { kind: 'letters', letters: s.letters } : { kind: 'wait', text: 'Finished!' };
     } else {
       const order = s.names.map((_, i) => i).sort((a, b) => s.gain[b] - s.gain[a]), nice = w => clean(w, false);
       stage = [{ k: 'list', title: `${s.total} everyday words were hiding`, items: order.map(i => {
@@ -68,12 +68,13 @@ GAMES.wordgrid = {
       }) }];
       if (!s.shared && s.twice.size) stage.push({ k: 'prompt', small: true, text: 'Cancelled out', sub: [...s.twice].sort((a, b) => b.length - a.length).slice(0, 8).map(nice).join(', ') });
       if (s.missed.length) stage.push({ k: 'prompt', small: true, text: 'Nobody found', sub: s.missed.join(', ') });
-      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next board', move: { t: 'ready' }, primary: true }] };
+      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: '' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next board', move: { t: 'ready' }, primary: true }] };
     }
     return {
       title: `Board ${s.round} of ${s.rounds}`,
       players: s.names.map((_, i) => ({ score: s.scores[i], tag: s.phase === 'reveal' ? (s.gain[i] ? `+${s.gain[i]}` : '') : s.done?.[i] ? 'Done' : '' })),
       secret: null, stage, ctrl,
+      intro: { key: s.round, text: `Board ${s.round}`, sub: 'Find words of 3 letters or more' },
     };
   },
   bot(s, i) {

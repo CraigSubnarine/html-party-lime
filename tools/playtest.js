@@ -44,12 +44,13 @@ async function solo(browser, label, opts) {
   const { page, tap, shot } = P;
   await shot(`${label}-menu.png`);
   await tap('[data-action=play]');
-  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 12);
+  check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === (await page.evaluate(() => Object.keys(GAMES).length)));
+  check(`${label}: Back is on screen without scrolling the game list`, await page.evaluate(() => { const r = document.querySelector('#games [data-action=back]').getBoundingClientRect(); return r.bottom <= innerHeight && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.dataset.action === 'back'; }));
   await shot(`${label}-games.png`);
   await tap('[data-game=headsup]');
-  check(`${label} On Your Head: categories to pick`, (await page.locator('#catList button').count()) >= 10);
+  check(`${label} On Your Head: categories to pick`, (await page.locator('#catPick option').count()) >= 10);
   await tap('[data-length=short]');
-  await tap('#catList [data-cat="foods"]');
+  await page.selectOption('#catPick', 'foods');
   await shot(`${label}-heads-setup.png`);
   await tap('[data-action=heads]');
   await page.waitForFunction(() => !document.getElementById('hCount').hidden || document.getElementById('hWord').textContent, null, { timeout: 5000 });
@@ -59,6 +60,19 @@ async function solo(browser, label, opts) {
   await shot(`${label}-heads-word.png`);
   for (let k = 0; k < 3; k++) { await tap('#hRight'); await page.waitForTimeout(80); }
   await tap('#hPass');
+  await page.waitForTimeout(80);
+  // Flicks: gravity along the screen's normal, held level, turned down, level again, then up.
+  const flick = await page.evaluate(async () => {
+    const h = heads, was = h.log.length, feel = async (z, n = 12) => { for (let k = 0; k < n; k++) dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 9, y: 0, z } })); await new Promise(r => setTimeout(r, 90)); };
+    h.sign = 1; h.end += 5000; h.level = null;
+    await feel(1); await feel(2); await feel(-6); await feel(-6); await feel(1); await feel(8); await feel(1);
+    const got = h.log.slice(was).map(l => l.right).join();
+    const r = document.getElementById('hStop').getBoundingClientRect();
+    h.end -= 5000;
+    return { got, stop: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button')?.id };
+  });
+  check(`${label} On Your Head: flick down is got it, up is pass, each counted once`, flick.got === 'true,false', flick.got);
+  check(`${label} On Your Head: the Stop button can be tapped`, flick.stop === 'hStop', flick.stop);
   await page.waitForFunction(() => !document.getElementById('over').hidden, null, { timeout: 15000 }).catch(() => {});
   const res = await page.evaluate(() => ({ title: document.getElementById('overTitle').textContent, rows: document.querySelectorAll('#overTable tr').length }));
   check(`${label} On Your Head: results when the time runs out`, /GOT!/.test(res.title) && res.rows >= 2, JSON.stringify(res));
@@ -77,7 +91,7 @@ async function solo(browser, label, opts) {
 async function act(P, typed) {
   return P.page.evaluate(typed => {
     const c = document.getElementById('ctrl'), input = c.querySelector('input:not([disabled])');
-    if (!document.getElementById('ui').hidden || document.getElementById('party').hidden) return false;
+    if (!document.getElementById('ui').hidden || document.getElementById('party').hidden || document.querySelector('.intro')) return false;
     if (c.querySelector('canvas.pad') && c.querySelector('button.primary:disabled')) return 'pad'; // (the test draws on it)
     if (input) { input.value = typed; input.form.requestSubmit(); return 'write'; }
     const opt = c.querySelector('.opts button:not([disabled])');
@@ -259,6 +273,7 @@ async function gridRoom(browser, o) {
     const words = await S(() => lime.app.T.state.all.filter(w => WG_COMMON.has(w) && w.length >= 4).slice(0, 12));
     for (const [k, P] of players.entries()) {
       await P.page.waitForSelector('#ctrl .letters');
+      await P.page.waitForFunction(() => !document.querySelector('.intro'));
       for (const w of [words[0], words[k + 1], ...(k ? [] : words.slice(6))]) {
         const path = await P.page.evaluate(w => wgPath(lime.app.view.ctrl.letters, w), w), spots = await P.page.evaluate(p => p.map(i => { const r = document.querySelectorAll('#ctrl .tile')[i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }), path);
         if (w === words[k + 1]) for (const [x, y] of [...spots, spots.at(-1)]) await P.page.mouse.click(x, y); // tapped one by one, the last one twice
@@ -345,20 +360,21 @@ async function categoriesRoom(browser, o) {
   try {
     // node tools/playtest.js old | sketch | wordgrid | categories: one part (they can run side by side)
     const part = process.argv.slice(2).find(a => !a.startsWith('--')), SMALL = { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
-    if (part && !['old', 'sketch', 'wordgrid', 'categories', 'charades'].includes(part)) throw new Error(`no part called ${part}`);
+    if (part && !['old', 'sketch', 'wordgrid', 'categories', 'charades', 'solo', 'imposter', 'whoami', 'picong', 'commess'].includes(part)) throw new Error(`no part called ${part}`);
     for (const [id, play] of [['sketch', sketchRoom], ['wordgrid', gridRoom], ['categories', categoriesRoom], ['charades', charadesRoom]]) {
       if (part && part !== id) continue;
-      await play(browser, { guests: id === 'charades' ? 3 : 2 });
-      if (!REAL) { await play(browser, { bigScreen: true, guests: id === 'charades' ? 4 : 3, opts: DESKTOP }); await play(browser, { opts: SMALL, guests: id === 'charades' ? 3 : 2 }); }
+      const few = id === 'charades' ? 3 : 2, rooms = [() => play(browser, { guests: few }), ...(REAL ? [] : [() => play(browser, { bigScreen: true, guests: few + 1, opts: DESKTOP }), () => play(browser, { opts: SMALL, guests: few })])];
+      if (id === 'charades') for (const r of rooms) await r(); // (real double taps, timed: one room at a time)
+      else await Promise.all(rooms.map(r => r()));
     }
-    if (part && part !== 'old') return;
-    if (!REAL) { await solo(browser, 'phone', PHONE); await solo(browser, 'desktop', DESKTOP); }
-    await room(browser, 'imposter');
-    if (!REAL) await room(browser, 'whoami');
-    await room(browser, 'picong');
-    if (!REAL) await room(browser, 'picong', { bigScreen: true, guests: 3 });
-    await room(browser, 'commess');
-    if (!REAL) await room(browser, 'commess', { bigScreen: true, guests: 3 });
+    const old = id => !part || part === 'old' || part === id;
+    if (!REAL && old('solo')) { await solo(browser, 'phone', PHONE); await solo(browser, 'desktop', DESKTOP); }
+    if (old('imposter')) await room(browser, 'imposter');
+    if (!REAL && old('whoami')) await room(browser, 'whoami');
+    if (old('picong')) await room(browser, 'picong');
+    if (!REAL && old('picong')) await room(browser, 'picong', { bigScreen: true, guests: 3 });
+    if (old('commess')) await room(browser, 'commess');
+    if (!REAL && old('commess')) await room(browser, 'commess', { bigScreen: true, guests: 3 });
   } catch (e) { check('playtest ran', false, e.stack); } finally {
     await browser.close();
     srv.close();

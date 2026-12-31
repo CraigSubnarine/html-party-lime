@@ -67,17 +67,18 @@ GAMES.trivia = {
     const reveal = s.phase === 'reveal';
     let stage, ctrl = null;
     if (!reveal) {
-      stage = [{ k: 'prompt', text: s.q, sub: 'Answer fast!' }, ...(me < 0 ? [{ k: 'list', items: s.options.map((o, k) => ({ text: `${TV_MARKS[k]} ${o}` })) }] : [])];
-      if (me >= 0) ctrl = s.picks[me] != null ? { kind: 'wait', text: 'Locked in. Waiting for the others...' } : { kind: 'choose', t: 'pick', field: 'i', options: s.options.map((label, value) => ({ label, value, mark: TV_MARKS[value], tone: `a${value}` })) };
+      stage = [{ k: 'prompt', text: s.q, sub: '' }, ...(me < 0 ? [{ k: 'list', items: s.options.map((o, k) => ({ text: `${TV_MARKS[k]} ${o}` })) }] : [])];
+      if (me >= 0) ctrl = s.picks[me] != null ? { kind: 'wait', text: 'Locked in!' } : { kind: 'choose', t: 'pick', field: 'i', options: s.options.map((label, value) => ({ label, value, mark: TV_MARKS[value], tone: `a${value}` })) };
     } else {
       const mine = me >= 0 ? (s.picks[me] === s.right ? { head: 'CORRECT!', tone: 'yes' } : { head: s.picks[me] == null ? 'TOO SLOW!' : 'WRONG!', tone: 'no' }) : { head: s.options[s.right], tone: 'yes' };
-      stage = [{ k: 'prompt', text: s.q, sub: `The answer: ${s.options[s.right]}` }, { k: 'tally', ...mine, items: s.options.map((o, k) => ({ label: `${TV_MARKS[k]} ${o}${k === s.right ? ' ✓' : ''}`, tone: `a${k}${k === s.right ? ' right' : ''}`, n: s.picks.filter(p => p === k).length, names: s.names.filter((_, v) => s.picks[v] === k) })) }, tvStandings(s, me)];
-      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next question', move: { t: 'ready' }, primary: true }] };
+      stage = me >= 0 ? [{ k: 'tally', ...mine, items: [] }, { k: 'prompt', small: true, text: 'The answer', sub: s.options[s.right] }, tvStandings(s, me)] : [{ k: 'prompt', text: s.q, sub: '' }, { k: 'tally', ...mine, items: s.options.map((o, k) => ({ label: `${TV_MARKS[k]} ${o}${k === s.right ? ' ✓' : ''}`, tone: `a${k}${k === s.right ? ' right' : ''}`, n: s.picks.filter(p => p === k).length, names: s.names.filter((_, v) => s.picks[v] === k) })) }, tvStandings(s, me)];
+      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: '' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next question', move: { t: 'ready' }, primary: true }] };
     }
     return {
       title: `Question ${s.round} of ${s.rounds}`,
       players: s.names.map((_, i) => ({ score: s.scores[i], tag: reveal && s.gain[i] ? `+${s.gain[i]}` : '' })),
       secret: null, stage, ctrl,
+      intro: reveal ? null : { key: s.round, text: s.round === s.rounds ? 'Last question!' : `Question ${s.round}`, quick: true },
     };
   },
   bot(s) {

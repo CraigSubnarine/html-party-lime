@@ -85,12 +85,13 @@ GAMES.sketch = {
     } else if (s.phase === 'reveal') {
       const got = s.names.map((_, i) => i).filter(i => i !== s.artist && s.gain[i]).sort((a, b) => s.gain[b] - s.gain[a]);
       stage = [{ k: 'prompt', text: s.word, sub: got.length ? `${got.length} of ${s.n - 1} got it` : 'Nobody got it' }, { k: 'page', cap: `Drawn by ${artist}`, d: skArt(s) }];
-      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.turn >= s.turns ? 'See who won' : 'Next drawing', move: { t: 'ready' }, primary: true }] };
+      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: '' } : { kind: 'buttons', buttons: [{ label: s.turn >= s.turns ? 'See who won' : 'Next drawing', move: { t: 'ready' }, primary: true }] };
     }
     return {
       title: `Drawing ${s.turn} of ${s.turns}`,
       players: s.names.map((_, i) => ({ score: s.scores[i], tag: s.phase === 'reveal' && s.gain[i] ? `+${s.gain[i]}` : s.phase === 'draw' ? (i === s.artist ? 'Drawing' : s.gain[i] != null ? 'Got it' : '') : '' })),
       secret, stage, ctrl,
+      intro: s.phase === 'choose' ? { key: s.turn, text: mine ? 'You draw!' : `${artist} draws`, quick: true } : null,
     };
   },
   bot(s) {

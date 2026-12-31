@@ -71,36 +71,38 @@ GAMES.whoami = {
         players: s.names.map((_, i) => ({ score: 0, tag: s.picks[i] ? 'Voted' : '' })),
         secret: null,
         stage: [{ k: 'prompt', text: 'What should the words be?', sub: 'The most votes wins' }, ...(me < 0 || s.picks[me] ? [{ k: 'list', title: 'Votes', items: waChoices(s).map(c => ({ text: c.name, tag: votes(c.id) ? `${votes(c.id)}` : '', hl: me >= 0 && s.picks[me] === c.id })) }] : [])],
-        ctrl: me < 0 ? null : s.picks[me] ? { kind: 'wait', text: 'Voted. Waiting for the others...' } : { kind: 'choose', t: 'pick', field: 'c', options: waChoices(s).map(c => ({ label: c.name, value: c.id })) },
+        ctrl: me < 0 ? null : s.picks[me] ? { kind: 'wait', text: 'Voted!' } : { kind: 'choose', t: 'pick', field: 'c', options: waChoices(s).map(c => ({ label: c.name, value: c.id })) },
       };
     }
     const name = i => s.names[i], mine = s.turn === me, tally = a => s.names.filter((_, k) => s.answers?.[k] === a).length;
-    // Your own word stays hidden until you've got it; the big screen hides everyone's (they're all looking at it).
-    const words = { k: 'list', title: 'Words', items: s.names.map((_, i) => ({ seat: i, text: s.solved[i] || (me >= 0 && i !== me) ? shown(s.words[i]) : i === me ? '???' : '(on your phones)', hl: s.turn === i, tag: s.solved[i] ? 'Got it!' : s.max === Infinity ? `${s.asked[i]} asked` : `${s.asked[i]}/${s.max} asked` })) };
-    const q = s.q ? `"${clean(s.q, s.adults)}"` : 'asks out loud';
+    // The word being guessed is a card on everyone's phone but its owner's; the big screen lists only the ones already got.
+    const solved = s.names.map((_, i) => i).filter(i => s.solved[i]);
+    const words = solved.length && me < 0 ? [{ k: 'list', title: 'Got it', items: solved.map(i => ({ seat: i, text: shown(s.words[i]) })) }] : [];
+    const q = s.q ? { k: 'prompt', text: `"${clean(s.q, s.adults)}"`, sub: mine ? 'Your question' : `${name(s.turn)} asks` } : { k: 'prompt', text: `${name(s.turn)} asks out loud`, sub: '' };
     let stage, ctrl;
     const answered = head => ({ k: 'tally', head, tone: head && waVerdict(s).tone, items: [['yes', 'Yes', 'yes'], ['no', 'No', 'no'], ['maybe', 'Sort of', 'maybe']].map(([a, label, tone]) => ({ label, tone, n: tally(a), names: s.names.filter((_, k) => s.answers?.[k] === a) })) });
     // What the player on turn has found out so far.
     const soFar = () => (s.history[s.turn].length ? [{ k: 'list', title: s.turn === me ? 'What you know so far' : `${name(s.turn)} knows so far`, items: s.history[s.turn].map(h => ({ text: clean(h.q, s.adults), tag: h.a })) }] : []);
     if (s.phase === 'ask') {
-      stage = [{ k: 'prompt', text: mine ? 'Ask about your word' : `${name(s.turn)} is up`, sub: 'A yes-or-no question' }, ...soFar(), words];
-      ctrl = mine ? { kind: 'write', t: 'ask', label: 'Your question (or say it out loud and tap Ask)', placeholder: 'Am I a person?', max: 100, button: 'Ask', optional: true, alt: { label: 'Guess now', move: { t: 'guessNow' } } } : { kind: 'wait', text: `${name(s.turn)} is asking...` };
+      stage = [{ k: 'prompt', text: mine ? 'Ask about your word' : `${name(s.turn)} is up`, sub: s.max === Infinity ? 'A yes-or-no question' : `Question ${s.asked[s.turn] + 1} of ${s.max}` }, ...soFar(), ...words];
+      ctrl = mine ? { kind: 'write', t: 'ask', label: 'Type it, or say it out loud and tap Ask', placeholder: 'Am I a person?', max: 100, button: 'Ask', optional: true, alt: { label: 'Guess now', move: { t: 'guessNow' } } } : null;
     } else if (s.phase === 'answer') {
-      stage = [{ k: 'prompt', text: `${name(s.turn)} ${q}`, sub: 'The answers so far' }, answered(''), words];
-      ctrl = me < 0 || mine ? { kind: 'wait', text: 'The others are answering...' } : s.answers[me] != null ? { kind: 'wait', text: 'Answered. Waiting for the others...' }
-        : { kind: 'choose', t: 'answer', field: 'a', label: `About "${shown(s.words[s.turn])}"`, options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }, { label: 'Sort of', value: 'maybe' }] };
+      stage = [q, ...(me >= 0 && !mine && s.answers[me] == null ? [] : [answered('')])];
+      ctrl = me < 0 || mine ? null : s.answers[me] != null ? null
+        : { kind: 'choose', t: 'answer', field: 'a', options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }, { label: 'Sort of', value: 'maybe' }] };
     } else if (s.phase === 'decide') {
-      stage = s.q === null ? [{ k: 'prompt', text: `${name(s.turn)} goes for it`, sub: 'Guessing...' }, ...soFar(), words]
-        : [{ k: 'prompt', text: `${name(s.turn)} ${q}` }, answered(waVerdict(s).text), words];
-      ctrl = mine ? { kind: 'write', t: 'guess', label: 'Guess your word, or pass', placeholder: 'Who or what am I?', max: 40, button: 'Guess', alt: { label: 'Pass', move: { t: 'pass' } } } : { kind: 'wait', text: `${name(s.turn)} is deciding...` };
+      stage = s.q === null ? [{ k: 'prompt', text: `${name(s.turn)} goes for it`, sub: '' }, ...soFar()]
+        : [q, answered(waVerdict(s).text)];
+      ctrl = mine ? { kind: 'write', t: 'guess', label: 'Guess your word, or pass', placeholder: 'Who or what am I?', max: 40, button: 'Guess', alt: { label: 'Pass', move: { t: 'pass' } } } : null;
     } else if (s.phase === 'shown') {
-      stage = [{ k: 'big', text: s.lastRight ? `${name(s.turn)} got it!` : 'Not quite!', sub: s.lastRight ? shown(s.words[s.turn]) : `${name(s.turn)} guessed "${clean(s.lastGuess, s.adults)}"` }, words];
-      ctrl = { kind: 'wait', text: '' };
-    } else stage = [words];
+      stage = [{ k: 'big', text: s.lastRight ? `${name(s.turn)} got it!` : 'Not quite!', sub: s.lastRight ? shown(s.words[s.turn]) : `${name(s.turn)} guessed "${clean(s.lastGuess, s.adults)}"` }];
+      ctrl = null;
+    } else stage = [];
     return {
       title: `${s.category} · ${s.solved.filter(Boolean).length} of ${s.n} got it`,
       players: s.names.map((_, i) => ({ score: s.scores[i], tag: s.phase === 'answer' && s.answers[i] ? { yes: 'Yes', no: 'No', maybe: 'Sort of' }[s.answers[i]] : '' })),
-      secret: null, stage, ctrl,
+      secret: me >= 0 && !mine && ['ask', 'answer', 'decide'].includes(s.phase) ? { label: `${name(s.turn)}'s word`, text: shown(s.words[s.turn]) } : null, stage, ctrl,
+      intro: s.phase === 'ask' ? { key: `${s.turn}.${s.asked[s.turn]}`, text: mine ? 'Your turn!' : `${name(s.turn)}'s turn`, quick: true } : null,
     };
   },
   bot(s, i) {

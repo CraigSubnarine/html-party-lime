@@ -7,7 +7,9 @@
 // s.tick changes when a new countdown starts, so a move in the meantime doesn't restart it. s.over ends the game.
 //
 // A view is { title, players: [{ score, tag, done }], stage: [blocks everyone sees], ctrl: your controls,
-// secret: { label, text } only you see, status }. The screen (js/view.js) knows nothing about the games.
+// secret: { label, text } only you see, intro }. The screen (js/view.js) knows nothing about the games.
+// intro: { key, text, sub, letter, tone, quick } is a title card, played once each time its key changes (a new round or
+// turn); letter spins a reel of letters that lands on it.
 const GAMES = {};
 // A moment worth a call-out (the imposter caught, a LANDSLIDE!). Also carries reactions sent in rooms.
 function fx(s, k, text, seat = null, big = false, extra = {}) {
@@ -38,6 +40,7 @@ function createTable(gameId, seats, opts = {}, onChange = () => {}) {
       v.players = (v.players ?? s.names.map(() => ({}))).map((x, k) => ({ ...x, name: seats[k].name, bot: seats[k].kind === 'bot', away: !!seats[k].away, you: k === i, waiting: w.includes(k) }));
       v.me = i;
       v.game = G.id;
+      v.results = ['result', 'reveal', 'scores', 'total', 'recap', 'end'].includes(s.phase); // (a pause to look at: who's still to tap Next hardly matters)
       v.over = s.over ?? null;
       v.mine = w.includes(i);
       v.fx = (s.fx ?? []).slice(-8);

@@ -60,6 +60,7 @@ const sfx = {
   send: () => { tone(660, 0.06, 'triangle', 0.08); tone(990, 0.08, 'triangle', 0.06, 0.05); },
   win: () => [523, 659, 784, 1047].forEach((f, k) => tone(f, 0.22, 'triangle', 0.13, k * 0.11)),
   big: () => { [392, 523, 659].forEach((f, k) => tone(f, 0.16, 'square', 0.05, k * 0.07)); noise(0.25, 0.12, 3000, 0.05); },
+  whoosh: () => { noise(0.28, 0.16, 900); tone(330, 0.12, 'triangle', 0.07); tone(660, 0.2, 'triangle', 0.08, 0.1); },
   pop: () => { tone(900, 0.06, 'sine', 0.08); tone(1350, 0.08, 'sine', 0.05, 0.05); },
   tick: () => tone(1200, 0.04, 'square', 0.04),
   right: () => [660, 880, 1320].forEach((f, k) => tone(f, 0.12, 'triangle', 0.12, k * 0.06)),
@@ -143,7 +144,7 @@ function openSetup(id) {
     return row;
   }), ...(G.ownTimer ? [] : [selectRow('timer', 'Timer', TIMERS)]));
   for (const el of ['hostBtn', 'hostScreenBtn', 'hostNote']) $(el).hidden = !!G.local;
-  $('headsBtn').hidden = $('catList').hidden = !G.local;
+  $('headsBtn').hidden = $('catRow').hidden = !G.local;
   if (G.local) headsCats();
   if (id) showScreen('setup', true);
 }
@@ -479,7 +480,6 @@ $('ui').addEventListener('click', e => {
   if (b.dataset.game) return openSetup(b.dataset.game);
   if (b.dataset.length) { app.length = b.dataset.length; store.set('party-length', app.length); return openSetup(); }
   if (b.dataset.board) return openBoard(b.dataset.board);
-  if (b.dataset.cat) return headsPick(b.dataset.cat);
   if (b.dataset.drop != null) { app.seats.splice(+b.dataset.drop, 1); return seatsChanged(); }
   const a = b.dataset.action;
   if (a === 'play') openGames();

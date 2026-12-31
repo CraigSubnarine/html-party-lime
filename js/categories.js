@@ -60,8 +60,8 @@ GAMES.categories = {
     const says = (i, k) => clean(s.answers[i][k], false);
     if (s.phase === 'fill') {
       const sent = me >= 0 && s.answers[me];
-      stage = [{ k: 'letter', text: s.letter, sub: me < 0 || sent ? `${s.answers.filter(Boolean).length} of ${s.n} finished` : 'Everything starts with this letter' }, ...(me < 0 ? [{ k: 'list', items: s.cats.map(text => ({ text })) }] : [])];
-      if (me >= 0) ctrl = sent ? { kind: 'wait', text: 'Sent. Waiting for the others...' } : { kind: 'form', t: 'answers', fields: s.cats, letter: s.letter, max: 30, button: 'Send my answers' };
+      stage = [{ k: 'letter', text: s.letter, sub: me < 0 ? 'Everything starts with this letter' : '' }, ...(me < 0 ? [{ k: 'list', items: s.cats.map(text => ({ text })) }] : [])];
+      if (me >= 0) ctrl = sent ? { kind: 'wait', text: 'Sent!' } : { kind: 'form', t: 'answers', fields: s.cats, letter: s.letter, max: 30, button: 'Send my answers' };
     } else if (s.phase === 'judge') {
       const k = s.at, voting = me >= 0 && !s.ready[me];
       stage = [{ k: 'prompt', text: s.cats[k], sub: `Starting with ${s.letter}` }];
@@ -69,15 +69,16 @@ GAMES.categories = {
       if (!items.length) stage.push({ k: 'prompt', small: true, text: 'Nobody had one!' });
       else if (!voting) stage.push({ k: 'list', items: items.map(row) });
       if (voting) ctrl = { kind: 'judge', label: items.some(i => i !== me) ? 'Tap an answer you don\'t accept' : '', items: items.map(i => ({ ...row(i), i, can: i !== me && ctFits(s, i, k), no: s.no[k][i].includes(me) })), button: k + 1 < CT_SIZE ? 'Next category' : 'See the points' };
-      else if (me >= 0) ctrl = { kind: 'wait', text: 'Waiting for the others...' };
+      else if (me >= 0) ctrl = { kind: 'wait', text: '' };
     } else {
       stage = [{ k: 'list', title: `Points for ${s.letter}`, items: s.names.map((_, i) => i).sort((a, b) => s.gain[b] - s.gain[a]).map(i => ({ seat: i, text: `${s.good[i]} of ${CT_SIZE} counted`, tag: `+${s.gain[i]}`, win: s.gain[i] > 0 && s.gain[i] === Math.max(...s.gain) })) }];
-      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next letter', move: { t: 'ready' }, primary: true }] };
+      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: '' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next letter', move: { t: 'ready' }, primary: true }] };
     }
     return {
       title: `Letter ${s.round} of ${s.rounds}${s.phase === 'judge' ? ` · ${s.at + 1} of ${CT_SIZE}` : ''}`,
       players: s.names.map((_, i) => ({ score: s.scores[i], tag: s.phase === 'total' && s.gain[i] ? `+${s.gain[i]}` : s.phase === 'fill' && s.answers[i] ? 'Done' : '' })),
       secret: null, stage, ctrl,
+      intro: s.phase === 'fill' ? { key: s.round, letter: s.letter, text: s.round === s.rounds ? 'Last letter' : `Letter ${s.round}` } : s.phase === 'judge' ? { key: `j${s.round}`, text: 'Judge time!', sub: 'Do you accept these?' } : null,
     };
   },
   bot(s, i) {
@@ -103,7 +104,7 @@ function ctRound(s) {
   s.round++;
   Object.assign(s, { letter: s.letters.pop(), cats: s.deck.splice(-CT_SIZE), answers: s.names.map(() => null), gain: s.names.map(() => 0), good: s.names.map(() => 0), phase: 'fill' });
   s.no = s.cats.map(() => s.names.map(() => [])); // [category][whose answer] -> who doesn't accept it
-  countdown(s, 90000);
+  countdown(s, 92500); // (the first moments go to the reel picking the letter)
 }
 function ctJudge(s, k) { s.at = k; s.phase = 'judge'; s.ready = s.names.map(() => false); countdown(s, 25000); }
 function ctNext(s) {

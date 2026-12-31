@@ -63,23 +63,26 @@ GAMES.picong = {
     let stage, ctrl;
     if (s.phase === 'answer') {
       const todo = me >= 0 ? pcMine(s, me).find(p => s.ans[p][s.authors[p].indexOf(me)] == null) : undefined;
-      stage = [{ k: 'prompt', text: s.final ? 'The final!' : `Round ${s.round}`, sub: s.final ? 'Everyone answers the same prompt' : 'Write your answers on your phone' }];
-      ctrl = todo != null ? { kind: 'write', t: 'answer', k: todo, label: s.prompts[todo], placeholder: 'Your answer', max: 70, button: 'Send' } : me >= 0 ? { kind: 'wait', text: 'Answers in! Waiting for the others...' } : null;
+      const mine = me >= 0 ? pcMine(s, me) : [];
+      stage = todo != null ? [{ k: 'prompt', text: s.prompts[todo], sub: mine.length > 1 ? `Answer ${mine.indexOf(todo) + 1} of ${mine.length}` : '' }] : [{ k: 'prompt', text: me >= 0 ? 'Answers in!' : s.final ? s.prompts[s.match] ?? 'The final!' : 'Write your answers', sub: '' }];
+      ctrl = todo != null ? { kind: 'write', t: 'answer', k: todo, placeholder: 'Your answer', max: 70, button: 'Send' } : null;
       players.forEach((p, i) => { p.tag = this.waiting(s).includes(i) ? '' : 'Done'; });
     } else if (s.phase === 'vote' || s.phase === 'reveal') {
       const shown = s.phase === 'reveal', items = pcOptions(s).map(j => {
         const by = s.authors[k][j], votes = s.names.map((_, v) => v).filter(v => s.votes[v] === j);
         return { text: say(s.ans[k][j]), seat: shown ? by : null, votes: shown ? votes.map(name) : null, gain: shown ? s.gainOf[j] : null, win: shown && s.winner === j };
       });
-      stage = [{ k: 'prompt', text: s.prompts[k], sub: shown ? (s.picong ? 'LANDSLIDE!' : '') : s.final ? 'Vote for your favourite' : 'Which is funnier?' }, { k: s.final ? 'list' : 'versus', items }];
+      stage = [{ k: 'prompt', text: s.prompts[k], sub: shown ? (s.picong ? 'LANDSLIDE!' : '') : s.final ? 'Pick your favourite' : 'Which is funnier?' }];
       const voter = pcVoters(s).includes(me);
+      if (shown || !voter) stage.push({ k: s.final ? 'list' : 'versus', items }); // (a voter has them on the buttons)
       ctrl = shown || me < 0 ? null : !voter ? { kind: 'wait', text: "That's yours! Sit tight while they vote." } : s.votes[me] != null ? { kind: 'wait', text: 'Vote in!' }
-        : { kind: 'choose', t: 'vote', field: 'i', label: 'Vote for the funnier answer', options: pcOptions(s).filter(j => !(s.final && s.authors[0][j] === me)).map(j => ({ label: say(s.ans[k][j]), value: j })) };
+        : { kind: 'choose', t: 'vote', field: 'i', options: pcOptions(s).filter(j => !(s.final && s.authors[0][j] === me)).map(j => ({ label: say(s.ans[k][j]), value: j })) };
     } else {
       stage = [{ k: 'scores', title: s.round > s.rounds ? 'Final scores' : `After round ${s.round}`, items: s.names.map((_, i) => i).sort((a, b) => s.scores[b] - s.scores[a]).map(i => ({ seat: i, score: s.scores[i] })) }];
       ctrl = me < 0 ? null : s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'On to the final!' : 'Next round', move: { t: 'ready' }, primary: true }] };
     }
-    return { title: s.final ? 'The final' : `Round ${s.round} of ${s.rounds}`, players, secret: null, stage, ctrl };
+    return { title: s.final ? 'The final' : `Round ${s.round} of ${s.rounds}`, players, secret: null, stage, ctrl,
+      intro: s.phase === 'answer' ? { key: `a${s.final ? 'f' : s.round}`, text: s.final ? 'The final!' : `Round ${s.round}`, sub: s.final ? 'Everyone gets the same prompt' : '' } : s.phase === 'vote' ? { key: `v${s.final ? 'f' : s.round}`, text: 'Time to vote!', quick: true } : null };
   },
   bot(s, i) {
     if (s.phase === 'answer') { const k = pcMine(s, i).find(p => s.ans[p][s.authors[p].indexOf(i)] == null); return { t: 'answer', k, text: pick(PC_SAMPLES, s.rnd) }; }

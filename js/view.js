@@ -12,25 +12,26 @@ function render(v) {
   app.view = v;
   if (fresh) { app.fxSeen = Math.max(0, ...v.fx.map(e => e.id)); app.ctrlKey = null; }
   $('ptitle').textContent = v.title ?? '';
-  $('roomTag').hidden = !app.code;
+  $('roomTag').hidden = !app.code || v.me >= 0; // (on phones the code is with the players, behind your score)
   $('roomTag').textContent = app.code ?? '';
   $('reactBtn').hidden = v.me < 0;
-  $('joinUrl').textContent = `${location.host}${location.pathname.replace(/index\.html$/, '')}`;
-  $('joinCode').textContent = app.code ?? '';
   // The countdown: kept from when it started, so it doesn't jump with every update.
   if (!v.timer) { timerEnd = 0; $('timer').hidden = true; }
   else if (fresh || v.step !== prev?.step || !timerEnd) { timerEnd = Date.now() + v.timer.left; timerTotal = v.timer.total; $('timer').hidden = false; }
   $('party').classList.toggle('board-game', (v.stage ?? []).some(b => b.k === 'grid')); // (25 words need the room)
-  $('party').classList.toggle('standings', (v.stage ?? []).some(b => b.standings)); // (they show the scores, so the names make way)
   $('party').classList.toggle('drawing', v.ctrl?.kind === 'draw');
-  $('players').classList.toggle('many', v.players.length > 5);
-  drawTurn(v);
   drawSecret(v);
   drawStage(v);
   drawCtrl(v);
   fitScreen(); // (a box that was removed with the keyboard up sends no event)
-  drawPlayers(v);
-  $('status').textContent = v.status ?? '';
+  drawScore(v, prev);
+  drawCrew(v, prev);
+  const carded = !!v.intro && `${v.gid}.${v.intro.key}` !== app.introKey && !v.over, wait = carded ? playIntro(v.intro) : 0;
+  if (carded) app.introKey = `${v.gid}.${v.intro.key}`;
+  if (fresh || v.step !== prev.step) enter(wait);
+  const alone = v.players.filter(p => p.waiting).length === 1;
+  $('party').classList.toggle('mine', !!v.mine && !v.results);
+  if (v.mine && !prev?.mine && !v.results) { navigator.vibrate?.(80); if (alone && !carded && !fresh && app.crew?.size === 1) callout({ text: 'Your turn!' }); }
   playFx(v);
   if (v.mine && !prev?.mine && !fresh) sfx.turn();
   if (v.over && app.overShown !== v.gid) { app.overShown = v.gid; setTimeout(() => showOver(v), 900 * testSpeed); }
@@ -59,17 +60,81 @@ for (const ev of ['resize', 'scroll']) window.visualViewport?.addEventListener(e
 for (const ev of ['focusin', 'focusout']) document.addEventListener(ev, () => setTimeout(fitScreen));
 addEventListener('resize', fitScreen);
 fitScreen();
-// Whose turn it is, in big letters above everything.
-function drawTurn(v) {
-  const el = $('turn'), busy = v.players.map((p, k) => (p.waiting ? k : -1)).filter(k => k >= 0);
-  const results = v.ctrl?.buttons?.every(b => b.move.t === 'ready'); // (just a Next button: nobody's turn)
-  el.hidden = !!v.over || !busy.length || !!results || ['draw', 'letters', 'form', 'judge'].includes(v.ctrl?.kind) || !!v.ctrl?.guard; // (these need the room)
-  if (el.hidden) return;
-  const mine = v.mine && v.me >= 0;
-  el.className = mine ? 'mine' : '';
-  el.textContent = mine ? (busy.length === 1 ? 'YOUR TURN' : 'YOUR MOVE') : busy.length === 1 ? `${v.players[busy[0]].name}'s turn` : `Waiting for ${busy.length} players`;
-  if (mine && !el.dataset.was) navigator.vibrate?.(80);
-  el.dataset.was = mine ? '1' : '';
+// Your score in the bar. Tap it for everyone's (drawSheet).
+function drawScore(v, prev) {
+  const el = $('scoreBtn'), now = v.players[v.me]?.score, was = prev && prev.gid === v.gid ? prev.players[v.me]?.score : null;
+  el.hidden = v.me < 0;
+  el.querySelector('b').textContent = String(now ?? 0);
+  if (!$('sheet').hidden) drawSheet(v);
+  if (was == null || !(now > was) || calm()) return;
+  const up = text('span', 'gainup', `+${now - was}`);
+  el.append(up);
+  up.animate([{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 20px', offset: 0.2 }, { opacity: 1, translate: '0 22px', offset: 0.8 }, { opacity: 0, translate: '0 14px' }], { duration: 1800 }).onfinish = () => up.remove();
+  el.animate([{ scale: 1 }, { scale: 1.18, offset: 0.3 }, { scale: 1 }], { duration: 500 });
+}
+const avatar = p => { const av = text('span', 'av', initials(p.name)); av.style.setProperty('--h', hue(p.name)); return av; };
+function drawSheet(v) {
+  const order = v.players.map((_, k) => k).sort((a, b) => (v.players[b].score ?? 0) - (v.players[a].score ?? 0)), ul = document.createElement('ul');
+  for (const k of order) {
+    const p = v.players[k], li = text('li', [k === v.me && 'you', p.away && 'away'].filter(Boolean).join(' '));
+    li.append(avatar(p), text('span', 'nm', k === v.me ? 'You' : p.name), text('span', 'tg', p.away ? 'Away' : p.tag), text('b', '', String(p.score ?? '')));
+    ul.append(li);
+  }
+  $('sheet').replaceChildren(ul, ...(app.code ? [text('p', 'hint', `Room ${app.code}`)] : []));
+}
+// Who we're waiting for: faces that tick off as people finish. Only when several people act at once, and only for those
+// with nothing to do (and the big screen); one person's turn is already in the heading.
+function drawCrew(v, prev) {
+  const box = $('crew'), step = `${v.gid}.${v.step}`;
+  if (app.crewStep !== step) { app.crewStep = step; app.crew = new Set(); }
+  v.players.forEach((p, k) => { if (p.waiting) app.crew.add(k); });
+  const left = v.players.map((_, k) => k).filter(k => v.players[k].waiting), idle = v.me < 0 || !v.mine, busy = (v.stage ?? []).some(b => ['grid', 'tally', 'versus'].includes(b.k) || b.live != null || b.chat);
+  box.replaceChildren();
+  box.hidden = !!v.over || !idle || !left.length || app.crew.size < 2 || (v.results ? v.me < 0 : busy);
+  if (box.hidden) return;
+  if (v.results) { box.append(text('p', '', left.length > 2 ? `Waiting for ${left.length} players` : `Waiting for ${left.map(k => v.players[k].name).join(' and ')}`)); return; }
+  const row = text('div', 'faces');
+  for (const k of [...app.crew].sort((a, b) => a - b)) {
+    const p = v.players[k], d = text('div', p.waiting ? 'face waiting' : 'face done');
+    d.dataset.seat = k;
+    d.append(avatar(p), text('span', 'nm', k === v.me ? 'You' : p.name));
+    row.append(d);
+    if (!p.waiting && prev?.step === v.step && prev.players[k]?.waiting && !calm()) d.animate([{ scale: 0.7 }, { scale: 1.2, offset: 0.5 }, { scale: 1 }], { duration: 380 });
+  }
+  box.append(row);
+}
+// ---------- Between rounds: a title card wipes over the screen; for Categories a reel of letters spins and lands ----------
+const cardTime = ms => ms * Math.min(1, testSpeed * 4);
+function playIntro(it) {
+  document.querySelector('.intro')?.remove();
+  if (calm()) return 0;
+  const el = text('div', `intro ${it.tone ?? ''}`), hold = cardTime(it.letter ? 2700 : it.quick ? 850 : 1350), out = cardTime(320);
+  el.setAttribute('role', 'status');
+  if (it.text) el.append(text('b', '', it.text));
+  if (it.letter) {
+    const reel = text('div', 'reel'), strip = text('div', 'strip'), abc = 'ABCDEFGHIJKLMNOPRSTW', n = 22;
+    for (let k = 0; k < n; k++) strip.append(text('span', '', abc[(k * 7 + it.letter.charCodeAt(0)) % abc.length]));
+    strip.append(text('span', 'hit', it.letter));
+    strip.setAttribute('aria-hidden', 'true');
+    reel.append(strip);
+    el.append(reel);
+    const spin = cardTime(1900);
+    strip.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${(-100 * n) / (n + 1)}%)` }], { duration: spin, easing: 'cubic-bezier(.15,.6,.2,1)', fill: 'forwards' });
+    for (let k = 0; k < 12; k++) setTimeout(() => el.isConnected && sfx.tick(), spin * (k / 12) ** 2);
+    setTimeout(() => { if (!el.isConnected) return; reel.classList.add('landed'); sfx.right(); navigator.vibrate?.(60); }, spin);
+  } else sfx.whoosh();
+  if (it.sub) el.append(text('p', '', it.sub));
+  $('party').append(el);
+  [...el.children].forEach((c, k) => c.animate([{ opacity: 0, transform: 'translateY(40px) scale(.7)' }, { opacity: 1, transform: 'translateY(-4px) scale(1.05)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: cardTime(380), delay: cardTime(k * 90), fill: 'backwards', easing: 'ease-out' }));
+  const gone = el.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }], { duration: out, delay: hold, easing: 'ease-in' });
+  gone.onfinish = () => el.remove();
+  return hold;
+}
+// What's new on the screen slides in, a row at a time.
+function enter(wait) {
+  if (calm()) return;
+  const rows = [...document.querySelectorAll('#secret:not([hidden]), #stage > :not(.plist, .scores, .grid), #stage .plist li, #stage .scores li, #stage .grid .cell, #ctrl > *, #ctrl .opts > *, #ctrl .letters > *')];
+  rows.forEach((el, k) => el.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: cardTime(260), delay: wait + cardTime(Math.min(k * 35, 600)), fill: 'backwards', easing: 'ease-out' }));
 }
 function drawSecret(v) {
   const el = $('secret');
@@ -86,7 +151,7 @@ function drawStage(v) {
     if (b.k === 'prompt') { const d = text('div', `prompt${b.small ? ' small' : ''}`); d.append(text('h2', '', b.text)); if (b.sub) d.append(text('p', '', b.sub)); box.append(d); }
     else if (b.k === 'big') { const d = text('div', 'bigword'); d.append(text('b', '', b.text)); if (b.sub) d.append(text('p', '', b.sub)); box.append(d); }
     else if (b.k === 'list') {
-      const d = text('div', `plist${b.items.length > 5 ? ' many' : ''}${b.chat ? ' chat' : ''}`), ul = document.createElement('ul');
+      const d = text('div', `plist${b.items.length > (b.standings && app.bigScreen ? 3 : 5) ? ' many' : ''}${b.chat ? ' chat' : ''}`), ul = document.createElement('ul');
       if (b.title) d.append(text('h3', '', b.title));
       for (const it of b.items) {
         const li = text('li', [it.hl && 'hl', it.win && 'win', it.out && 'out'].filter(Boolean).join(' '));
@@ -187,7 +252,7 @@ function drawCtrl(v) {
   box.replaceChildren();
   if (!c) return;
   if (c.label) box.append(text('p', 'label', c.label));
-  if (c.kind === 'wait') { box.append(text('p', `wait${c.still ? ' still' : ''}`, c.text)); return; }
+  if (c.kind === 'wait') { if (c.text) box.append(text('p', 'wait', c.text)); return; }
   if (c.kind === 'draw') { drawPad(box, c); return; }
   if (c.kind === 'letters') { drawLetters(box, c); return; }
   if (c.kind === 'form') { drawForm(box, c); return; }
@@ -216,6 +281,7 @@ function drawCtrl(v) {
     const opts = text('div', `opts${c.options.length <= 4 && c.options.every(o => o.label.length <= 14) ? ' two' : c.options.length > 4 ? (c.options.every(o => o.label.length <= 2) ? ' nums' : ' many') : ''}`);
     for (const o of c.options) {
       const b = text('button', o.tone ?? '', o.label);
+      if (o.sub) b.append(text('small', '', o.sub));
       if (o.mark) { const m = text('i', 'mark', o.mark); m.setAttribute('aria-hidden', 'true'); b.prepend(m); }
       b.addEventListener('click', () => { for (const x of opts.children) x.disabled = true; b.classList.add('picked'); sfx.send(); send({ t: c.t, [c.field]: o.value }); });
       opts.append(b);
@@ -501,17 +567,6 @@ function drawJudge(box, c, v) {
   box.append(list, next);
 }
 
-function drawPlayers(v) {
-  $('players').replaceChildren(...v.players.map((p, k) => {
-    const chip = text('div', `pchip${p.waiting ? ' waiting' : ''}${k === v.me ? ' you' : ''}${p.away ? ' away' : ''}`), av = text('span', 'av', initials(p.name));
-    chip.dataset.seat = k;
-    av.style.setProperty('--h', hue(p.name));
-    chip.append(av, text('span', 'nm', k === v.me ? 'You' : p.name), text('span', 'sc', String(p.score ?? '')));
-    if (p.tag) chip.append(text('span', 'tg', p.tag));
-    return chip;
-  }));
-}
-
 // ---------- Call-outs, reactions, confetti ----------
 function playFx(v) {
   const news = v.fx.filter(e => e.id > (app.fxSeen ?? 0));
@@ -526,9 +581,11 @@ function callout(e) {
   if (e.big) sfx.big(); else sfx.pop();
 }
 function bubble(e) {
-  const r = document.querySelector(`#players [data-seat="${e.seat}"]`)?.getBoundingClientRect(), say = REACTIONS[e.r];
-  if (!r || !say) return;
-  const el = text('div', `bubble${say.length <= 2 ? ' emoji' : ''}`, say);
+  const say = REACTIONS[e.r], p = app.view?.players[e.seat]; // (from their face if it's showing, or else in from under the bar, with their name)
+  if (!p || !say) return;
+  const face = document.querySelector(`#crew [data-seat="${e.seat}"]`)?.getBoundingClientRect(), bar = $('bar').getBoundingClientRect();
+  const r = face ?? { left: innerWidth / 2, width: 0, top: bar.bottom + 60 + 36 * (e.id % 3) };
+  const el = text('div', `bubble${face && say.length <= 2 ? ' emoji' : ''}`, face ? say : `${e.seat === app.view.me ? 'You' : p.name}: ${say}`);
   Object.assign(el.style, { left: `${Math.max(60, Math.min(innerWidth - 60, r.left + r.width / 2))}px`, top: `${r.top - 4}px` });
   document.body.append(el);
   el.animate([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0', offset: 0.12 }, { opacity: 1, offset: 0.85 }, { opacity: 0, translate: '0 -10px' }], { duration: 2600, easing: 'ease-out' }).onfinish = () => el.remove();
@@ -552,4 +609,5 @@ $('reacts').addEventListener('click', e => {
   $('reacts').hidden = true;
   if (app.mode === 'guest') app.room.move({ t: 'react', r: +b.dataset.react }); else app.T?.react(mySeat(), +b.dataset.react);
 });
-$('party').addEventListener('click', e => { if (!e.target.closest('#reacts, #reactBtn')) $('reacts').hidden = true; });
+$('scoreBtn').addEventListener('click', () => { $('sheet').hidden = !$('sheet').hidden; if (!$('sheet').hidden && app.view) drawSheet(app.view); });
+$('party').addEventListener('click', e => { if (!e.target.closest('#reacts, #reactBtn')) $('reacts').hidden = true; if (!e.target.closest('#sheet, #scoreBtn')) $('sheet').hidden = true; });

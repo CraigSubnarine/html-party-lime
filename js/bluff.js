@@ -73,24 +73,25 @@ GAMES.bluff = {
     const name = i => s.names[i], fact = { k: 'prompt', text: s.fact };
     let stage, ctrl = null;
     if (s.phase === 'write') {
-      stage = [{ ...fact, sub: 'Make up an answer that sounds true' }];
-      if (me >= 0) ctrl = s.fakes[me] != null ? { kind: 'wait', text: 'Sent. Waiting for the others...' }
-        : { kind: 'write', t: 'fake', label: s.tooTrue[me] ? `That's the real answer! Make up a different one (${s.tooTrue[me]})` : 'Your made-up answer', placeholder: 'Sounds true...', max: 40, button: 'Send' };
+      stage = [{ ...fact, sub: me >= 0 && s.fakes[me] != null ? '' : 'Make up an answer that sounds true' }];
+      if (me >= 0) ctrl = s.fakes[me] != null ? { kind: 'wait', text: 'Sent!' }
+        : { kind: 'write', t: 'fake', label: s.tooTrue[me] ? `That's the real answer! Make up a different one (${s.tooTrue[me]})` : '', placeholder: 'Sounds true...', max: 40, button: 'Send' };
     } else if (s.phase === 'pick') {
-      stage = [{ ...fact, sub: 'Which one is true?' }, ...(me >= 0 && s.picks[me] == null ? [] : [{ k: 'list', items: s.options.map(o => ({ text: o.text })) }])];
-      if (me >= 0) ctrl = s.picks[me] != null ? { kind: 'wait', text: 'Picked. Waiting for the others...' }
-        : { kind: 'choose', t: 'pick', field: 'i', label: 'Pick the truth', options: s.options.map((o, k) => ({ label: o.text, value: k, by: o.by })).filter(o => !o.by.includes(me)).map(({ label, value }) => ({ label, value })) };
+      stage = [{ ...fact, sub: 'Which one is true?' }, ...(me >= 0 ? [] : [{ k: 'list', items: s.options.map(o => ({ text: o.text })) }])];
+      if (me >= 0) ctrl = s.picks[me] != null ? { kind: 'wait', text: 'Picked!' }
+        : { kind: 'choose', t: 'pick', field: 'i', options: s.options.map((o, k) => ({ label: o.text, value: k, by: o.by })).filter(o => !o.by.includes(me)).map(({ label, value }) => ({ label, value })) };
     } else {
       const real = s.options.findIndex(o => !o.by.length), found = s.picks.filter(p => p === real).length;
       stage = [{ k: 'big', text: shown(s.truth), sub: s.fact }, { k: 'tally', head: found ? `${found} found it!` : 'Nobody found it!', tone: found ? 'yes' : 'no', items: s.options.map((o, k) => [o, k]).sort((a, b) => !!a[0].by.length - !!b[0].by.length) /* the truth first */.map(([o, k]) => ({
         label: o.by.length ? `"${o.text}" by ${o.by.map(name).join(' and ')}` : `"${o.text}" TRUE`, tone: o.by.length ? 'plain' : 'yes',
-        n: s.picks.filter(p => p === k).length, names: s.names.filter((_, v) => s.picks[v] === k) })) }];
-      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next question', move: { t: 'ready' }, primary: true }] };
+        n: s.picks.filter(p => p === k).length, names: s.names.filter((_, v) => s.picks[v] === k) })).filter(x => x.n) }]; // (only the answers someone fell for, or found)
+      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: '' } : { kind: 'buttons', buttons: [{ label: s.round >= s.rounds ? 'See who won' : 'Next question', move: { t: 'ready' }, primary: true }] };
     }
     return {
       title: `Question ${s.round} of ${s.rounds}${s.round === s.rounds ? ' · double points' : ''}`,
       players: s.names.map((_, i) => ({ score: s.scores[i], tag: s.phase === 'reveal' && s.gain[i] ? `+${s.gain[i]}` : '' })),
       secret: null, stage, ctrl,
+      intro: s.phase === 'write' ? { key: s.round, text: s.round === s.rounds ? 'Last one!' : `Question ${s.round}`, sub: s.round === s.rounds ? 'Double points' : '', quick: true } : null,
     };
   },
   bot(s, i) {

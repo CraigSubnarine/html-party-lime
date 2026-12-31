@@ -93,10 +93,10 @@ GAMES.commess = {
       players.forEach((p, i) => { p.tag = w.includes(i) ? '' : 'Done'; });
       title = `Page ${s.k + 1} of ${s.pages}`;
       const last = me >= 0 && s.k > 0 ? s.books[cmBook(s, me)][s.k - 1] : null;
-      if (me < 0) stage = [{ k: 'prompt', text: { write: "Everyone's writing a first line", draw: "Everyone's drawing", describe: "Everyone's working out a drawing" }[s.phase], sub: `${s.n - w.length} of ${s.n} done` }];
-      else if (!w.includes(me)) stage = [{ k: 'prompt', text: 'Sent!', sub: `Waiting for ${w.length} more` }];
+      if (me < 0) stage = [{ k: 'prompt', text: { write: "Everyone's writing a first line", draw: "Everyone's drawing", describe: "Everyone's working out a drawing" }[s.phase], sub: '' }];
+      else if (!w.includes(me)) stage = [{ k: 'prompt', text: 'Sent!', sub: '' }];
       else if (s.phase === 'write') {
-        stage = [{ k: 'prompt', text: 'Write something to draw', sub: 'Someone else will draw it. A thing, a person, something happening.' }];
+        stage = [{ k: 'prompt', text: 'Write something to draw', sub: 'Someone else will draw it' }];
         ctrl = { kind: 'write', t: 'text', placeholder: `e.g. ${s.suggest[me]}`, max: 80, button: 'Send', optional: true, auto: true };
       } else if (s.phase === 'draw') {
         stage = [last.text == null ? { k: 'prompt', text: 'Draw anything you like!', sub: "They didn't write anything" } : { k: 'page', cap: 'Draw this', text: clean(last.text, s.adults), small: true }];
@@ -119,7 +119,9 @@ GAMES.commess = {
     } else {
       stage = [{ k: 'scores', title: 'Final scores', items: s.names.map((_, i) => i).sort((a, b) => s.scores[b] - s.scores[a]).map(i => ({ seat: i, score: s.scores[i] })) }];
     }
-    return { title, players, secret: null, stage, ctrl };
+    const go = { write: ['Write!', 'Something for a friend to draw'], draw: ['Draw!', ''], describe: ['What is it?', 'Say what you see'] }[s.phase];
+    const intro = go ? { key: s.k, text: go[0], sub: go[1] } : s.phase === 'album' ? { key: `b${s.book}`, text: `${name(s.books[s.book][0].by)}'s book`, sub: "Let's see what happened" } : null;
+    return { title, players, secret: null, stage, ctrl, intro };
   },
   bot(s) {
     if (s.phase === 'draw') return { t: 'draw', d: cmScribble(s.rnd) };

@@ -72,12 +72,13 @@ GAMES.charades = {
       } else stage = [{ k: 'prompt', text: me < 0 ? `${team}, shout it out!` : ours ? 'Shout it out!' : 'Watch for cheating!', sub: `${actor} is acting · ${hint}` }, chList(s, `${got} so far`)];
     } else if (s.phase === 'recap') {
       stage = [{ k: 'prompt', text: `${got} for ${team}`, sub: `Acted by ${actor}` }, ...(s.log.length || s.card ? [chList(s, 'This turn')] : [])];
-      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: s.round >= s.turns ? 'See who won' : 'Next turn', move: { t: 'ready' }, primary: true }] };
+      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: '' } : { kind: 'buttons', buttons: [{ label: s.round >= s.turns ? 'See who won' : 'Next turn', move: { t: 'ready' }, primary: true }] };
     }
     return {
       title: `Red ${s.points[0]} - Blue ${s.points[1]} · ${s.round} of ${s.turns}`,
       players: s.names.map((_, i) => ({ score: s.points[sgTeam(i)], tag: i === s.actor && s.phase !== 'recap' ? `${SG_TEAMS[sgTeam(i)]} acting` : SG_TEAMS[sgTeam(i)] })),
       secret: null, stage: stage ?? [], ctrl,
+      intro: s.phase === 'ready' ? { key: s.round, text: `${team}'s turn`, sub: mine ? 'You act!' : `${actor} acts`, tone: `c${s.team}` } : null,
     };
   },
   bot(s) {

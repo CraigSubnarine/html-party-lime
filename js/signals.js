@@ -94,7 +94,7 @@ GAMES.signals = {
     } else {
       head = `${SG_TEAMS[s.winner]} wins the board!`;
       sub = s.why;
-      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: 'Waiting for the others...' } : { kind: 'buttons', buttons: [{ label: sgDone(s) ? 'See who won' : 'Next board', move: { t: 'ready' }, primary: true }] };
+      if (me >= 0) ctrl = s.ready[me] ? { kind: 'wait', text: '' } : { kind: 'buttons', buttons: [{ label: sgDone(s) ? 'See who won' : 'Next board', move: { t: 'ready' }, primary: true }] };
     }
     return {
       title: `Red ${left(0)} left · Blue ${left(1)} left${s.boards > 1 ? ` · boards ${s.wins[0]}-${s.wins[1]}` : ''}`,
@@ -102,6 +102,7 @@ GAMES.signals = {
       secret: me < 0 ? null : { label: `You're on team ${SG_TEAMS[team]}`, text: signaller ? 'SIGNALLER' : 'GUESSER' },
       stage: [{ k: 'prompt', text: head, sub }, { k: 'grid', cells, tap: mine }],
       ctrl,
+      intro: s.phase === 'clue' && !s.bad ? { key: s.tick, text: `${turn}'s turn`, sub: `${giver} gives the clue`, tone: `c${s.turn}`, quick: true } : null,
     };
   },
   bot(s, i) {
