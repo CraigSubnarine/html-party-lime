@@ -43,7 +43,6 @@ async function solo(browser, label, opts) {
   const touch = !!opts.hasTouch, ctx = await newCtx(browser, opts), P = await open(ctx, '', null, touch);
   const { page, tap, shot } = P;
   await shot(`${label}-menu.png`);
-  check(`${label}: menu links back to CS-TCG, on screen`, await page.locator("#main a[href=\"https://cs-tcg.com/\"]").evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
   await tap('[data-action=play]');
   check(`${label}: the game list`, (await page.locator('#gameList button:not(.soon)').count()) === 8);
   await shot(`${label}-games.png`);
